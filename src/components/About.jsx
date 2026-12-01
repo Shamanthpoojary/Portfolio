@@ -74,14 +74,6 @@ export default function About({ standalone = false }) {
               {personal.summary}
             </motion.p>
 
-            {!standalone && (
-              <p className="font-mono text-sm">
-                <a href="/about" className="text-trace hover:underline">
-                  more about me →
-                </a>
-              </p>
-            )}
-
             <div className="grid gap-4 sm:grid-cols-3">
               {PILLARS.map((p, i) => (
                 <motion.div
