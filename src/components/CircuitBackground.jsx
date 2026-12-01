@@ -22,9 +22,7 @@ import {
 // the server renders an empty layer and the traces draw in after load.
 
 const MARGIN = 20; // routes start/end this far outside the section
-const PULSE_PX = 24; // length of every travelling pulse
-const PULSE_SPACING = 260; // distance between consecutive pulses on a trace
-const PULSE_SPEED = 170; // px per second
+const PULSE_PX = 28; // length of every travelling pulse
 
 // Straight run across a gap between text rows, with an optional 45° jog in
 // the open area right of the content.
@@ -138,25 +136,30 @@ function build(w, h, obstacles) {
     t.pads = [...t.pads, placed.comp.start, placed.comp.end];
   }
 
-  // Every pulse is the same short length and speed, whatever the trace's
-  // length; each trace carries a steady stream of them, PULSE_SPACING apart.
-  // The pulse path's pathLength is set so that one unit = one pulse + one
-  // gap; the CSS animation then slides the dash pattern by exactly 1 unit
-  // per cycle on every trace, which loops seamlessly.
-  const period = PULSE_PX + PULSE_SPACING;
-  const dur = period / PULSE_SPEED;
-  return traces.map((t, i) => ({
-    id: i,
-    d: toPath(t.pts),
-    pads: t.pads,
-    comp: t.comp,
-    units: pathLength(t.pts) / period,
-    dash: PULSE_PX / period,
-    gap: PULSE_SPACING / period,
-    dur,
-    delay: -rnd(0, dur), // start mid-cycle so traces don't pulse in step
-    draw: i * 0.08,
-  }));
+  // One pulse at a time per trace, always PULSE_PX long: it travels the trace
+  // (about 260px/s, 2.2–7s per trip), then the trace rests for the rest of
+  // the cycle (travel is 60% of it). The gap after the pulse is the trace
+  // length plus the resting distance, so only one pulse is ever on a trace.
+  // The pulse path's pathLength makes one unit = pulse + gap, and the CSS
+  // animation slides the pattern by exactly 1 unit per cycle.
+  return traces.map((t, i) => {
+    const len = pathLength(t.pts);
+    const travel = Math.min(7, Math.max(2.2, len / 260));
+    const cycle = travel / 0.6;
+    const period = (len / travel) * cycle; // px covered in one cycle
+    return {
+      id: i,
+      d: toPath(t.pts),
+      pads: t.pads,
+      comp: t.comp,
+      units: len / period,
+      dash: PULSE_PX / period,
+      gap: (period - PULSE_PX) / period,
+      dur: cycle,
+      delay: -rnd(0, cycle), // start mid-cycle so traces don't pulse in step
+      draw: i * 0.08,
+    };
+  });
 }
 
 export default function CircuitBackground({ containerRef, className = "" }) {

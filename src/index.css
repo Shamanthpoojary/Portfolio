@@ -216,7 +216,7 @@ html.booted .boot-failsafe {
   stroke: var(--color-trace);
   stroke-width: 2.4;
   stroke-linecap: round;
-  stroke-dasharray: 0.08 2; /* overridden per trace: a fixed 24px */
+  stroke-dasharray: 0.08 2; /* overridden per trace: a fixed 28px */
   stroke-dashoffset: 0;
   opacity: 0;
   animation-name: burst-pulse;

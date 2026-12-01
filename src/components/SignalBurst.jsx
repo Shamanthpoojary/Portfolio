@@ -139,7 +139,7 @@ function makeTraces(n, w, obstacles) {
       delay: rnd(0, 0.55),
       // Same pulse length (px) and speed on every trace; long runs just take
       // longer to travel.
-      dash: 24 / len,
+      dash: 28 / len,
       dur: Math.min(2.4, Math.max(0.6, len / 520)),
     };
   });
