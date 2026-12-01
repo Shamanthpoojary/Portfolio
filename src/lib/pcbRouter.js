@@ -128,6 +128,45 @@ export function isClear(pts, obstacles, { skipFirst = false } = {}) {
   return true;
 }
 
+// Minimum spacing between any two traces: room for two resistor zigzags
+// side by side. Traces never cross each other either.
+export const MIN_GAP = 28;
+
+function pointSegDist(px, py, x0, y0, x1, y1) {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / len2)) : 0;
+  return Math.hypot(px - (x0 + t * dx), py - (y0 + t * dy));
+}
+
+function segsCross(a, b, c, d) {
+  const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+  return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b);
+}
+
+function segDist(a, b, c, d) {
+  if (segsCross(a, b, c, d)) return 0;
+  return Math.min(
+    pointSegDist(a[0], a[1], c[0], c[1], d[0], d[1]),
+    pointSegDist(b[0], b[1], c[0], c[1], d[0], d[1]),
+    pointSegDist(c[0], c[1], a[0], a[1], b[0], b[1]),
+    pointSegDist(d[0], d[1], a[0], a[1], b[0], b[1])
+  );
+}
+
+// True if route `pts` stays at least `gap` px from every route in `others`.
+export function farEnough(pts, others, gap = MIN_GAP) {
+  for (const other of others) {
+    for (let i = 1; i < pts.length; i++) {
+      for (let j = 1; j < other.length; j++) {
+        if (segDist(pts[i - 1], pts[i], other[j - 1], other[j]) < gap) return false;
+      }
+    }
+  }
+  return true;
+}
+
 export function pathLength(pts) {
   let n = 0;
   for (let i = 1; i < pts.length; i++) n += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   collectObstacles,
+  farEnough,
   fontsLoaded,
   isClear,
   nameBox,
@@ -20,48 +21,62 @@ import {
 
 const BURST_MS = 4200;
 
-// The name sits on the left of the hero with open space to its right, so
-// most routes head right. Every route is checked against the hero's text
-// (lib/pcbRouter.js) and thrown away if it would cross any of it; traces
-// leaving the bottom of the name drop into the narrow gap above the role
-// line, run right along it past the text, and only then fan out.
+// Traces leave the name like a real PCB fan-out: start points evenly spaced
+// along the top edge, so neighbouring traces stay at least MIN_GAP apart and
+// never cross. The rightmost ones turn right in nested steps (the leftmost of
+// them climbs highest and passes over the rest), stacked one pitch apart;
+// the others rise straight up and stop on a pad below whatever text is
+// above them. One trace each leaves the right end, runs through the gap
+// under the name, and spurs into the left margin. Every route is also
+// checked against the hero's text (lib/pcbRouter.js).
+const PITCH = 30; // spacing between neighbouring burst traces (>= MIN_GAP)
+const TURN = 14; // size of each 45° chamfer
+const TOP_MARGIN = 24; // keep turned traces this far below the section top
+const RIGHT_SHARE = 0.7; // share of the top fan that turns right
+
+// Nearest obstacle bottom above (x, y), so a rising trace can stop short of it.
+function ceilingAt(x, y, obstacles) {
+  return obstacles
+    .filter((o) => !o.name && o.b < y && o.l < x && o.r > x)
+    .reduce((m, o) => Math.max(m, o.b), 0);
+}
+
+function topFan(n, w, obstacles) {
+  const y0 = n.t - 4;
+  const xs = [];
+  for (let x = n.l + 12; x <= n.r - 8; x += PITCH) xs.push(x);
+
+  // How many nested right turns fit between the name and the section top.
+  const room = Math.floor((y0 - TURN - 18 - TOP_MARGIN) / PITCH) + 1;
+  const nRight = Math.max(0, Math.min(room, Math.round(xs.length * RIGHT_SHARE)));
+  const straight = xs.slice(0, xs.length - nRight);
+  const right = xs.slice(xs.length - nRight);
+
+  const routes = [];
+  for (const x of straight) {
+    const stop = Math.max(ceilingAt(x, y0, obstacles) + 14, y0 - rnd(60, 220), TOP_MARGIN);
+    if (y0 - stop >= 24) routes.push([[x, y0], [x, stop]]);
+  }
+  right.forEach((x, j) => {
+    const rise = 18 + (right.length - 1 - j) * PITCH; // leftmost climbs highest
+    const yh = y0 - rise - TURN;
+    const end = rnd(Math.max(x + 120, w * 0.5), w - 40);
+    routes.push([[x, y0], [x, y0 - rise], [x + TURN, yh], [end, yh]]);
+  });
+  return routes;
+}
 
 // Leaves the right end of the name and runs into the open space.
 function rightRoute(n, w) {
   const x = n.r + 5;
-  const y = rnd(n.t + 3, n.b - 3);
-  const out = rnd(14, 50);
-  const jog = rnd(10, 90) * (Math.random() < 0.5 ? -1 : 1);
-  const run = rnd(0.25, 0.9) * Math.max(120, w - n.r);
+  const y = (n.t + n.b) / 2;
+  const out = 20;
+  const drop = rnd(20, 60);
   return [
     [x, y],
     [x + out, y],
-    [x + out + Math.abs(jog), y + jog],
-    [x + out + Math.abs(jog) + run, y + jog],
-  ];
-}
-
-// Leaves the top of the name, jogs right, then either keeps rising or turns
-// into a long run to the right.
-function topRoute(n, w) {
-  const x = rnd(n.l + 6, n.r - 6);
-  const y = n.t - 4;
-  const out = rnd(12, 50);
-  const jog = Math.random() < 0.8 ? rnd(16, 110) : -rnd(16, 50);
-  const y2 = y - out - Math.abs(jog);
-  if (Math.random() < 0.5) {
-    return [[x, y], [x, y - out], [x + jog, y2], [x + jog, y2 - rnd(60, 300)]];
-  }
-  const rise = rnd(10, 60);
-  const turn = rnd(14, 40);
-  const y3 = y2 - rise - turn;
-  return [
-    [x, y],
-    [x, y - out],
-    [x + jog, y2],
-    [x + jog, y2 - rise],
-    [x + jog + turn, y3],
-    [x + jog + turn + rnd(0.25, 0.8) * Math.max(120, w - x), y3],
+    [x + out + drop, y + drop],
+    [rnd(Math.max(x + out + drop + 100, w * 0.55), w - 40), y + drop],
   ];
 }
 
@@ -69,7 +84,7 @@ function topRoute(n, w) {
 // runs right inside that gap until it is clear of the text below, then drops
 // into the open space (or carries straight on to the edge).
 function bottomGapRoute(n, w, obstacles) {
-  const x = rnd(n.l + 6, n.r - 6);
+  const x = rnd((n.l + n.r) / 2, n.r - 6);
   const y = n.b + 4;
   const below = obstacles
     .filter((o) => !o.name && o.t > n.b && o.l < x && o.r > x)
@@ -101,14 +116,20 @@ function leftRoute(n) {
 }
 
 function makeTraces(n, w, obstacles) {
-  const want = w < 640 ? 18 : 36;
   const routes = [];
-  for (let tries = 0; tries < want * 40 && routes.length < want; tries++) {
-    const r = Math.random();
-    const pts =
-      r < 0.35 ? rightRoute(n, w) : r < 0.65 ? topRoute(n, w) : r < 0.95 ? bottomGapRoute(n, w, obstacles) : leftRoute(n);
-    if (pts && isClear(pts, obstacles, { skipFirst: true })) routes.push(pts);
-  }
+  const accept = (pts) => {
+    // Clear of the text, and at least MIN_GAP from every other trace.
+    if (pts && isClear(pts, obstacles, { skipFirst: true }) && farEnough(pts, routes)) {
+      routes.push(pts);
+      return true;
+    }
+    return false;
+  };
+
+  topFan(n, w, obstacles).forEach(accept);
+  for (let i = 0; i < 12 && !accept(rightRoute(n, w)); i++);
+  for (let i = 0; i < 20 && !accept(bottomGapRoute(n, w, obstacles)); i++);
+  for (let i = 0; i < 12 && !accept(leftRoute(n)); i++);
   return routes.map((pts, i) => ({
     id: i,
     d: toPath(pts),

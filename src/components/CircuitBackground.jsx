@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   collectObstacles,
+  farEnough,
   fontsLoaded,
   insertComponent,
   isClear,
@@ -38,19 +39,23 @@ function gapRoute(gap, w, obstacles) {
   return pts;
 }
 
-// Random orthogonal route with 45° jogs, entering from one edge.
+// Random orthogonal route with 45° jogs, entering from one edge. It either
+// runs off the far side or stops on a via pad part-way across: shorter
+// routes pack in far better under the minimum-spacing rule.
 function randomRoute(w, h) {
   const horizontal = Math.random() < 0.55;
+  const runs = 1 + Math.floor(Math.random() * 3); // straight runs before stopping
   const pts = [];
   if (horizontal) {
     const fromLeft = Math.random() < 0.5;
     let x = fromLeft ? -MARGIN : w + MARGIN;
-    let y = rnd(20, h - 20);
+    let y = rnd(30, h - 30);
     const s = fromLeft ? 1 : -1;
     pts.push([x, y]);
-    while (fromLeft ? x < w + MARGIN : x > -MARGIN) {
-      x += s * rnd(80, 380);
+    for (let k = 0; k < runs && (fromLeft ? x < w + MARGIN : x > -MARGIN); k++) {
+      x += s * rnd(120, 420);
       pts.push([x, y]);
+      if (k === runs - 1) break;
       const d = rnd(20, 70) * (Math.random() < 0.5 ? -1 : 1);
       x += s * Math.abs(d);
       y += d;
@@ -58,13 +63,14 @@ function randomRoute(w, h) {
     }
   } else {
     const fromTop = Math.random() < 0.5;
-    let x = rnd(20, w - 20);
+    let x = rnd(30, w - 30);
     let y = fromTop ? -MARGIN : h + MARGIN;
     const s = fromTop ? 1 : -1;
     pts.push([x, y]);
-    while (fromTop ? y < h + MARGIN : y > -MARGIN) {
-      y += s * rnd(60, 260);
+    for (let k = 0; k < runs && (fromTop ? y < h + MARGIN : y > -MARGIN); k++) {
+      y += s * rnd(90, 300);
       pts.push([x, y]);
+      if (k === runs - 1) break;
       const d = rnd(20, 60) * (Math.random() < 0.5 ? -1 : 1);
       y += s * Math.abs(d);
       x += d;
@@ -83,7 +89,7 @@ function build(w, h, obstacles) {
   for (const gap of gaps.slice(0, w < 640 ? 2 : 4)) {
     for (let tries = 0; tries < 6; tries++) {
       const pts = gapRoute(gap, w, obstacles);
-      if (isClear(pts, obstacles)) {
+      if (isClear(pts, obstacles) && farEnough(pts, routes)) {
         routes.push(pts);
         break;
       }
@@ -93,20 +99,22 @@ function build(w, h, obstacles) {
 
   // Fill the rest from random routes, keeping only those that miss all text.
   const left = obstacles.length ? leftEdge(obstacles) : w;
-  for (let tries = 0; tries < 600 && routes.length < want; tries++) {
+  for (let tries = 0; tries < 2500 && routes.length < want; tries++) {
     const pts = randomRoute(w, h);
-    if (!isClear(pts, obstacles)) continue;
+    if (!isClear(pts, obstacles) || !farEnough(pts, routes)) continue;
     // Don't let several routes hug the same narrow left margin.
     if (pts.every((p) => p[0] < left) && routes.filter((r) => r.every((p) => p[0] < left)).length >= 2) continue;
     routes.push(pts);
   }
 
-  // Bends get a pad, as on a real board; skip the off-screen end points.
-  const traces = routes.map((pts) => ({
-    pts,
-    pads: pts.slice(1, -1).filter((_, k) => k % 2 === 1).slice(0, 3),
-    comp: null,
-  }));
+  // Bends get a pad, as on a real board, and so does a route that stops
+  // part-way across (its via); off-screen ends don't.
+  const onScreen = ([x, y]) => x > 0 && x < w && y > 0 && y < h;
+  const traces = routes.map((pts) => {
+    const last = pts[pts.length - 1];
+    const pads = pts.slice(1, -1).filter((_, k) => k % 2 === 1).slice(0, 3);
+    return { pts, pads: onScreen(last) ? [...pads, last] : pads, comp: null };
+  });
 
   // A few components where there is plenty of room: the trace runs through a
   // resistor zigzag or inductor coil, so the pulse does too. Never on the
@@ -118,7 +126,9 @@ function build(w, h, obstacles) {
     if (counts.R + counts.L >= maxComps) break;
     const kind = counts.R <= counts.L ? "R" : "L";
     const placed = insertComponent(t.pts, obstacles, kind, w, h);
-    if (!placed) continue;
+    // The zigzag/coil bulges sideways; keep it MIN_GAP from other traces too.
+    const others = traces.filter((o) => o !== t).map((o) => o.pts);
+    if (!placed || !farEnough(placed.pts, others)) continue;
     counts[kind] += 1;
     t.pts = placed.pts;
     t.comp = { ...placed.comp, name: `${kind}${counts[kind]}` };
