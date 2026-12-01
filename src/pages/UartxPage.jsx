@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { ArrowLeft, Download } from "lucide-react";
 import { GithubIcon } from "../components/BrandIcons";
 import UartxDemoButton from "../components/UartxDemo";
 import { personal, projects, SITE_URL } from "../data/content";
@@ -26,6 +26,34 @@ const schema = {
   author: { "@type": "Person", "@id": `${SITE_URL}/#person`, name: personal.name, url: `${SITE_URL}/` },
 };
 
+// Goes back to wherever the visitor came from on this site (so the home page
+// reopens at the Projects card, scroll position intact); opened directly or
+// from another site, it falls back to a plain link to the Projects section.
+function BackButton() {
+  function goBack(e) {
+    let sameSite = false;
+    try {
+      sameSite = document.referrer && new URL(document.referrer).origin === window.location.origin;
+    } catch {
+      sameSite = false;
+    }
+    if (sameSite && window.history.length > 1) {
+      e.preventDefault();
+      window.history.back();
+    }
+  }
+
+  return (
+    <a
+      href="/#projects"
+      onClick={goBack}
+      className="inline-flex items-center gap-2 rounded border border-border-hi px-4 py-2 font-mono text-sm text-text transition-colors hover:border-trace hover:text-trace"
+    >
+      <ArrowLeft size={16} /> Back
+    </a>
+  );
+}
+
 export default function UartxPage() {
   return (
     <article className="relative border-b border-border">
@@ -34,7 +62,11 @@ export default function UartxPage() {
         // JSON.stringify output is safe here: it contains no "</script".
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
       />
-      <div className="mx-auto max-w-3xl px-6 py-24">
+      <div className="mx-auto max-w-3xl px-6 py-16 sm:py-20">
+        <div className="mb-8">
+          <BackButton />
+        </div>
+
         <p className="font-mono text-sm text-copper">
           <a href="/#projects" className="hover:text-trace">
             {"// projects"}
@@ -114,6 +146,10 @@ export default function UartxPage() {
           </a>
           .
         </p>
+
+        <div className="mt-12 border-t border-border pt-8">
+          <BackButton />
+        </div>
       </div>
     </article>
   );

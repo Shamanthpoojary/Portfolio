@@ -17,17 +17,34 @@ export default function BootScreen({ onDone }) {
   const [visible, setVisible] = useState(true);
   const [lineCount, setLineCount] = useState(0);
 
+  // The boot sequence plays once per visit. Coming back to the home page
+  // (e.g. the Back button on a project page) skips it; an inline script in
+  // index.html already hid it before first paint, so it never flashes.
   useEffect(() => {
+    if (document.documentElement.classList.contains("booted")) {
+      setVisible(false);
+      onDone?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
     if (lineCount >= BOOT_LINES.length) {
       const t = setTimeout(() => {
         setVisible(false);
+        try {
+          sessionStorage.setItem("booted", "1");
+        } catch {
+          // Storage blocked: the boot screen just plays again next time.
+        }
         onDone?.();
       }, 350);
       return () => clearTimeout(t);
     }
     const t = setTimeout(() => setLineCount((c) => c + 1), 140);
     return () => clearTimeout(t);
-  }, [lineCount, onDone]);
+  }, [lineCount, onDone, visible]);
 
   return (
     <AnimatePresence>
