@@ -132,14 +132,6 @@ export default function Experience({ standalone = false }) {
               );
             })}
           </ul>
-
-          {!standalone && (
-            <p className="mt-10 pl-10 font-mono text-sm sm:pl-14">
-              <a href="/experience" className="text-trace hover:underline">
-                full experience page →
-              </a>
-            </p>
-          )}
         </div>
       </div>
     </section>
