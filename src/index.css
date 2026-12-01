@@ -151,43 +151,89 @@ html.booted .boot-failsafe {
 }
 .diode line,
 .diode polyline,
-.diode polygon {
+.diode polygon,
+.diode circle {
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
   transition: stroke 0.2s ease, fill 0.2s ease, opacity 0.2s ease;
 }
 .diode-lead { stroke: var(--color-border-hi); }
+.diode-case { stroke: var(--color-border-hi); fill: var(--color-bg-soft); }
 .diode-body { stroke: var(--color-border-hi); fill: var(--color-bg-soft); }
 .diode-bar { stroke: var(--color-border-hi); stroke-width: 2.2; }
-.diode-rays line,
-.diode-rays polyline { stroke: var(--color-border-hi); fill: none; }
-.diode-rays { opacity: 0.5; transition: opacity 0.2s ease; }
+.diode-ring { fill: none; stroke: var(--color-trace); opacity: 0; }
+.diode-rays line { stroke: var(--color-border-hi); stroke-width: 2.1; }
+.diode-rays polygon { stroke: var(--color-border-hi); fill: var(--color-border-hi); stroke-width: 0.6; }
+.diode-rays { opacity: 0.55; transition: opacity 0.2s ease; }
+.diode-core,
+.diode-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+}
 
+/* Passed: dimly lit. */
 .diode-passed .diode-lead,
+.diode-passed .diode-case,
 .diode-passed .diode-body,
 .diode-passed .diode-bar { stroke: var(--color-trace-dim); }
-.diode-passed .diode-body { fill: rgba(46, 230, 168, 0.18); }
-.diode-passed .diode-rays { opacity: 0.35; }
+.diode-passed .diode-case { fill: rgba(46, 230, 168, 0.06); }
+.diode-passed .diode-body { fill: rgba(46, 230, 168, 0.25); }
+.diode-passed .diode-rays { opacity: 0.4; }
 .diode-passed .diode-rays line,
-.diode-passed .diode-rays polyline { stroke: var(--color-trace-dim); }
+.diode-passed .diode-rays polygon { stroke: var(--color-trace-dim); }
+.diode-passed .diode-rays polygon { fill: var(--color-trace-dim); }
 
+/* On: the role being read. */
 .diode-on .diode-lead,
+.diode-on .diode-case,
 .diode-on .diode-body,
 .diode-on .diode-bar,
 .diode-on .diode-rays line,
-.diode-on .diode-rays polyline { stroke: var(--color-trace); }
+.diode-on .diode-rays polygon { stroke: var(--color-trace); }
+.diode-on .diode-rays polygon { fill: var(--color-trace); }
+.diode-on .diode-case { fill: rgba(46, 230, 168, 0.1); }
 .diode-on .diode-body { fill: var(--color-trace); }
 .diode-on .diode-rays { opacity: 1; }
+/* The glow sits on the case and diode only, so it never washes out the
+   arrows; a soft glow at rest keeps the symbol crisp, and the switch-on
+   flash is the bright moment. */
+/* One glow on the whole symbol: a filter on a part of it (the case) gets
+   its own layer in Chrome, which then paints its halo over the arrows. */
 .diode-on {
-  filter: drop-shadow(0 0 6px rgba(46, 230, 168, 0.9)) drop-shadow(0 0 14px rgba(46, 230, 168, 0.45));
-  animation: diode-strike 0.45s ease-out;
+  filter: drop-shadow(0 0 2px rgba(46, 230, 168, 0.8)) drop-shadow(0 0 4px rgba(46, 230, 168, 0.3));
+  animation: diode-blink 0.5s steps(1, end), diode-flash 0.6s ease-out;
 }
-/* The moment the signal reaches it: a bright flash that settles. */
-@keyframes diode-strike {
-  0% { filter: drop-shadow(0 0 2px rgba(46, 230, 168, 0.4)); opacity: 0.6; }
-  35% { filter: drop-shadow(0 0 12px rgba(46, 230, 168, 1)) drop-shadow(0 0 26px rgba(46, 230, 168, 0.8)); opacity: 1; }
-  100% { filter: drop-shadow(0 0 6px rgba(46, 230, 168, 0.9)) drop-shadow(0 0 14px rgba(46, 230, 168, 0.45)); }
+@keyframes diode-flash {
+  0%, 30% { filter: drop-shadow(0 0 6px rgba(46, 230, 168, 1)) drop-shadow(0 0 16px rgba(46, 230, 168, 0.7)); }
+  100% { filter: drop-shadow(0 0 2px rgba(46, 230, 168, 0.8)) drop-shadow(0 0 4px rgba(46, 230, 168, 0.3)); }
+}
+/* The instant it switches on: blink (on-off-on flicker), pop (scale up and
+   settle), a ring bursting out of the case, and the rays flaring outward.
+   All restart whenever the LED switches on again. */
+.diode-on .diode-core { animation: diode-pop 0.55s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.diode-on .diode-ring { animation: diode-ring 0.7s ease-out; }
+.diode-on .diode-rays { animation: diode-rays 0.6s ease-out; }
+@keyframes diode-blink {
+  0% { opacity: 1; }
+  12% { opacity: 0.25; }
+  24% { opacity: 1; }
+  36% { opacity: 0.4; }
+  48%, 100% { opacity: 1; }
+}
+@keyframes diode-pop {
+  0% { transform: scale(0.85); }
+  40% { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+@keyframes diode-ring {
+  0% { transform: scale(1); opacity: 0.9; stroke-width: 2.4; }
+  100% { transform: scale(2.3); opacity: 0; stroke-width: 0.6; }
+}
+@keyframes diode-rays {
+  0% { transform: translate(-3px, 3px); opacity: 0.2; }
+  50% { transform: translate(2px, -2px); opacity: 1; }
+  100% { transform: translate(0, 0); opacity: 1; }
 }
 
 /* Head of the signal travelling down the trace, level with the reading line. */
@@ -201,10 +247,17 @@ html.booted .boot-failsafe {
   background: linear-gradient(to bottom, rgba(46, 230, 168, 0), var(--color-trace));
   box-shadow: 0 6px 12px rgba(46, 230, 168, 0.8);
   pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+[data-in-led="1"] > .signal-head {
+  opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .diode-on { animation: none; }
+  .diode-on,
+  .diode-on .diode-core,
+  .diode-on .diode-ring,
+  .diode-on .diode-rays { animation: none; }
 }
 
 .pcb-grid-bg {

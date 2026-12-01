@@ -7,21 +7,32 @@ import { experience } from "../data/content";
 // The signal head on the timeline always sits exactly level with it.
 const READING_LINE = 0.45;
 
-// A generic LED schematic symbol (anode on top, cathode bar below, two
-// emission arrows), drawn on the timeline trace so the signal flows through
-// it. state: "off" | "passed" (dimly lit) | "on" (the role being read).
+// The standard LED schematic symbol: a diode (anode on top, cathode bar
+// below) inside a circle, with two parallel emission arrows outside the
+// circle pointing up-right (about 6px apart, 4px clear of the circle, so
+// nothing overlaps). It sits on the timeline trace so the signal flows
+// through it. state: "off" | "passed" (dimly lit) | "on" (the role being
+// read). The leads are at x=20 of a 44-wide viewBox.
 function Diode({ state }) {
   return (
-    <svg viewBox="0 0 40 48" className={`diode diode-${state}`} aria-hidden="true">
-      <line x1="20" y1="0" x2="20" y2="15" className="diode-lead" />
-      <polygon points="9,15 31,15 20,30" className="diode-body" />
-      <line x1="9" y1="30" x2="31" y2="30" className="diode-bar" />
-      <line x1="20" y1="30" x2="20" y2="48" className="diode-lead" />
+    <svg viewBox="0 0 44 52" className={`diode diode-${state}`} aria-hidden="true">
+      <line x1="20" y1="0" x2="20" y2="13" className="diode-lead" />
+      <line x1="20" y1="39" x2="20" y2="52" className="diode-lead" />
+      <g className="diode-core">
+        <circle cx="20" cy="26" r="13" className="diode-ring" />
+        <circle cx="20" cy="26" r="13" className="diode-case" />
+        <line x1="20" y1="13" x2="20" y2="19" className="diode-lead" />
+        <polygon points="12,19 28,19 20,32" className="diode-body" />
+        <line x1="12" y1="32" x2="28" y2="32" className="diode-bar" />
+        <line x1="20" y1="32" x2="20" y2="39" className="diode-lead" />
+      </g>
+      {/* Two parallel emission arrows with solid heads, leaving the case
+          up-right; shafts start 3–4px outside the circle, 7px apart. */}
       <g className="diode-rays">
-        <line x1="28" y1="20" x2="36" y2="12" />
-        <polyline points="31.5,12 36,12 36,16.5" />
-        <line x1="31" y1="25" x2="39" y2="17" />
-        <polyline points="34.5,17 39,17 39,21.5" />
+        <line x1="31" y1="14" x2="35.2" y2="9.8" />
+        <polygon points="38,7 36.73,11.39 33.61,8.27" />
+        <line x1="36" y1="19" x2="40.2" y2="14.8" />
+        <polygon points="43,12 41.73,16.39 38.61,13.27" />
       </g>
     </svg>
   );
@@ -45,13 +56,18 @@ function useSignal(listRef, diodeRefs) {
       const head = Math.max(0, Math.min(box.height, window.innerHeight * READING_LINE - box.top));
       list.style.setProperty("--signal", `${head}px`);
 
-      // The LED counts as reached once the head touches its body.
+      // The LED counts as reached once the head touches its body. While the
+      // head is passing through an LED it hides, so the signal reads as
+      // entering the LED and lighting it, then carrying on below.
       let reached = -1;
+      let inside = false;
       diodeRefs.current.forEach((el, i) => {
         if (!el) return;
         const r = el.getBoundingClientRect();
         if (r.top + r.height * 0.3 - box.top <= head) reached = i;
+        if (head > r.top - box.top + 4 && head < r.bottom - box.top + 14) inside = true;
       });
+      list.dataset.inLed = inside ? "1" : "0";
       const done = head >= box.height - 1 && box.bottom < window.innerHeight * READING_LINE;
       const next = done ? experience.length : reached;
       if (next !== last) {
@@ -117,9 +133,10 @@ export default function Experience({ standalone = false }) {
                     ref={(el) => {
                       diodeRefs.current[i] = el;
                     }}
-                    // Sized so the diode's leads (at half its width) sit on
-                    // the trace: 40px wide → x 16 on phones, 48px → x 20.
-                    className="absolute -left-[4px] top-1 block h-12 w-10 sm:h-[58px] sm:w-12"
+                    // Sized so the diode's leads (x=20 of 44 in the viewBox)
+                    // sit on the trace: 43px wide puts them at 15.5px on
+                    // phones, 52px at 19.6px on larger screens.
+                    className="absolute -left-[4px] top-0 block h-[51px] w-[43px] sm:h-[61px] sm:w-[52px]"
                   >
                     <Diode state={state} />
                   </span>
