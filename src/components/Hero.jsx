@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowDown, Mail } from "lucide-react";
 import CircuitBackground from "./CircuitBackground";
 import { GithubIcon, InstagramIcon, LinkedinIcon } from "./BrandIcons";
 import { ResistorIcon, ChipIcon, CapacitorIcon } from "./ElectronicIcons";
 import GlitchName from "./GlitchName";
+import SignalBurst from "./SignalBurst";
 import { personal, stats } from "../data/content";
 
 const STAT_ICONS = [ResistorIcon, ChipIcon, CapacitorIcon];
@@ -44,16 +45,20 @@ function useTypewriter(words, { typeMs = 55, deleteMs = 30, holdMs = 1400 } = {}
   return text;
 }
 
-export default function Hero() {
+export default function Hero({ started = true }) {
   const typed = useTypewriter(ROLES);
+  const sectionRef = useRef(null);
+  const nameRef = useRef(null);
 
   return (
     <section
+      ref={sectionRef}
       id="top"
       className="relative overflow-hidden border-b border-border pcb-grid-bg"
     >
       <CircuitBackground className="opacity-95" />
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-bg/25 to-bg" />
+      <SignalBurst targetRef={nameRef} containerRef={sectionRef} active={started} />
 
       <div className="relative mx-auto flex min-h-[88vh] max-w-6xl flex-col justify-center px-6 py-24">
         <motion.p
@@ -71,7 +76,7 @@ export default function Hero() {
           <p className="block font-mono text-xl font-semibold text-muted sm:text-2xl">
             I&apos;m
           </p>
-          <div className="seg-slot mt-3 block text-[1.15rem] sm:text-[1.6rem] md:text-[2.1rem]">
+          <div ref={nameRef} className="seg-slot mt-3 block text-[1.15rem] sm:text-[1.6rem] md:text-[2.1rem]">
             <span className="name-retro seg-ghost" aria-hidden="true">
               {personal.name.replace(/\S/g, "8")}
             </span>

@@ -32,7 +32,7 @@ function HomePage() {
   return (
     <>
       <BootScreen onDone={() => setBooted(true)} />
-      <Hero />
+      <Hero started={booted} />
       <About />
       <Experience />
       <div className="h-1.5 pcb-edge" aria-hidden="true" />
