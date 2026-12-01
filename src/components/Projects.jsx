@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { Download } from "lucide-react";
 import SectionHeading from "./SectionHeading";
 import { GithubIcon } from "./BrandIcons";
+import UartxDemoButton from "./UartxDemo";
 import { projects } from "../data/content";
 
 const STATUS_LABEL = {
@@ -80,8 +81,9 @@ export default function Projects() {
                 ))}
               </div>
 
-              {(p.page || p.repo || p.releases) && (
+              {(p.demo || p.page || p.repo || p.releases) && (
                 <div className="mt-4 flex flex-wrap items-center gap-4 font-mono text-xs">
+                  {p.demo && <UartxDemoButton />}
                   {p.page && (
                     <a href={p.page} className="inline-flex items-center gap-1.5 text-text hover:text-trace hover:underline">
                       read more →

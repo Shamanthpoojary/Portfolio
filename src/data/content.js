@@ -252,6 +252,7 @@ export const projects = [
     period: "Sep 2026 – Present",
     status: "active",
     page: "/projects/uartx",
+    demo: true,
     repo: "https://github.com/Shamanthpoojary/UartX",
     releases: "https://github.com/Shamanthpoojary/UartX/releases/latest",
     description:

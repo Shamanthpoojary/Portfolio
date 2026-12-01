@@ -11,6 +11,7 @@ import Availability from "./components/Availability";
 import Contact from "./components/Contact";
 import Footer from "./components/Footer";
 import UartxPage from "./pages/UartxPage";
+import NotFoundPage from "./pages/NotFoundPage";
 
 function HomePage() {
   const [booted, setBooted] = useState(false);
@@ -69,10 +70,13 @@ const PAGES = {
   "/about": AboutPage,
   "/experience": ExperiencePage,
   "/projects/uartx": UartxPage,
+  "/404": NotFoundPage,
 };
 
 function App({ path = "/" }) {
-  const Page = PAGES[path] ?? HomePage;
+  // Any unknown path is served 404.html by Vercel, so it must hydrate as the
+  // 404 page too, not fall back to the home page.
+  const Page = PAGES[path] ?? NotFoundPage;
   return (
     <div className="min-h-screen">
       <Nav home={path === "/"} />

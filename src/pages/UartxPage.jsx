@@ -1,5 +1,6 @@
 import { Download } from "lucide-react";
 import { GithubIcon } from "../components/BrandIcons";
+import UartxDemoButton from "../components/UartxDemo";
 import { personal, projects, SITE_URL } from "../data/content";
 
 const uartx = projects.find((p) => p.id === "uartx");
@@ -47,6 +48,13 @@ export default function UartxPage() {
         </p>
 
         <p className="mt-8 text-base leading-relaxed text-muted sm:text-lg">{uartx.description}</p>
+
+        <div className="mt-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-panel/60 px-4 py-3">
+          <UartxDemoButton />
+          <span className="text-sm text-muted">
+            Try it in the browser: a simulated earbud log you can filter live.
+          </span>
+        </div>
 
         <h2 className="mt-12 font-mono text-xl font-bold text-text">Why I built it</h2>
         <p className="mt-3 leading-relaxed text-muted">

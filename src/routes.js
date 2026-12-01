@@ -31,6 +31,13 @@ export const routes = [
     description: uartx.description,
     priority: "0.7",
   },
+  {
+    // Written to dist/404.html, which Vercel serves for any unknown URL.
+    path: "/404",
+    title: `Page not found — ${personal.shortName}`,
+    description: "This page does not exist.",
+    noindex: true,
+  },
 ];
 
 export function normalizePath(pathname) {
