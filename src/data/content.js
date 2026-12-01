@@ -2,7 +2,7 @@
 
 // The deployed origin. Canonical URLs, the sitemap and social cards are built
 // from it, so change it here if the site moves to a custom domain.
-export const SITE_URL = "https://portfolio-woad-nine-40.vercel.app";
+export const SITE_URL = "https://shamanthpoojary.vercel.app";
 
 export const personal = {
   name: "Shamanth S Poojary",

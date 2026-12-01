@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://portfolio-woad-nine-40.vercel.app/sitemap.xml
+Sitemap: https://shamanthpoojary.vercel.app/sitemap.xml

@@ -1,7 +1,7 @@
 # Shamanth Poojary — Portfolio
 
 Personal site of Shamanth S Poojary, Embedded Firmware Engineer.
-Live: https://portfolio-woad-nine-40.vercel.app
+Live: https://shamanthpoojary.vercel.app
 
 React + Vite + Tailwind, pre-rendered to static HTML at build time so every
 page ships its content as real markup (no empty `<div id="root">`).
