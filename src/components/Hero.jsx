@@ -56,7 +56,7 @@ export default function Hero({ started = true }) {
       id="top"
       className="relative overflow-hidden border-b border-border pcb-grid-bg"
     >
-      <CircuitBackground className="opacity-95" />
+      <CircuitBackground containerRef={sectionRef} className="opacity-95" />
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-bg/25 to-bg" />
       <SignalBurst targetRef={nameRef} containerRef={sectionRef} active={started} />
 
@@ -66,6 +66,7 @@ export default function Hero({ started = true }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1, duration: 0.5 }}
           className="mb-4 font-mono text-sm text-copper"
+          data-obstacle="text"
         >
           {"// blink_led.c"}
         </motion.p>
@@ -73,10 +74,14 @@ export default function Hero({ started = true }) {
         {/* Not faded in: the name is the one thing that must be visible in the
             pre-rendered HTML before any script runs. */}
         <div className="max-w-3xl">
-          <p className="block font-mono text-xl font-semibold text-muted sm:text-2xl">
+          <p className="block font-mono text-xl font-semibold text-muted sm:text-2xl" data-obstacle="text">
             I&apos;m
           </p>
-          <div ref={nameRef} className="seg-slot mt-3 block text-[1.15rem] sm:text-[1.6rem] md:text-[2.1rem]">
+          <div
+            ref={nameRef}
+            data-obstacle="name"
+            className="seg-slot mt-3 block text-[1.15rem] sm:text-[1.6rem] md:text-[2.1rem]"
+          >
             <span className="name-retro seg-ghost" aria-hidden="true">
               {personal.name.replace(/\S/g, "8")}
             </span>
@@ -84,7 +89,11 @@ export default function Hero({ started = true }) {
           </div>
         </div>
 
-        <div className="mt-4 h-8 font-mono text-lg text-muted sm:text-xl">
+        <div
+          className="mt-4 h-8 font-mono text-lg text-muted sm:text-xl"
+          data-obstacle="typed"
+          data-longest={ROLES.reduce((a, b) => (b.length > a.length ? b : a))}
+        >
           <span className="text-copper">$</span> {typed}
           <span className="ml-1 inline-block h-5 w-2.5 translate-y-0.5 animate-blink bg-trace" />
         </div>
@@ -94,6 +103,7 @@ export default function Hero({ started = true }) {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.6, duration: 0.6 }}
           className="mt-6 max-w-xl text-base text-muted sm:text-lg"
+          data-obstacle="text"
         >
           {personal.bio}
         </motion.p>
@@ -103,6 +113,7 @@ export default function Hero({ started = true }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.8, duration: 0.5 }}
           className="mt-8 flex flex-wrap items-center gap-4"
+          data-obstacle="children"
         >
           <a
             href="#projects"
@@ -137,6 +148,7 @@ export default function Hero({ started = true }) {
           animate={{ opacity: 1 }}
           transition={{ delay: 1, duration: 0.6 }}
           className="mt-16 grid grid-cols-1 gap-4 sm:grid-cols-3"
+          data-obstacle="children"
         >
           {stats.map((s, i) => {
             const Icon = STAT_ICONS[i % STAT_ICONS.length];
@@ -162,6 +174,7 @@ export default function Hero({ started = true }) {
         href="#about"
         className="absolute bottom-6 left-1/2 -translate-x-1/2 text-muted hover:text-trace"
         aria-label="Scroll down"
+        data-obstacle="box"
       >
         <motion.span
           animate={{ y: [0, 6, 0] }}

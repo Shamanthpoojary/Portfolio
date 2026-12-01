@@ -242,3 +242,59 @@ html.booted .boot-failsafe {
   25% { opacity: 1; transform: scale(1.6); fill: var(--color-trace); }
   100% { opacity: 0; transform: scale(1); }
 }
+
+/* Hero background traces (CircuitBackground.jsx), routed around the text.
+   A dim base trace draws in once; a glowing pulse travels it for 60% of each
+   cycle, then rests. */
+.bg-trace {
+  fill: none;
+  stroke: var(--color-trace);
+  stroke-width: 1.25;
+  stroke-linecap: square;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  opacity: 0.16;
+  animation: bg-draw 1.6s ease-in-out forwards;
+}
+@keyframes bg-draw {
+  to { stroke-dashoffset: 0; }
+}
+.bg-pulse {
+  fill: none;
+  stroke: var(--color-trace);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 0.05 2;
+  stroke-dashoffset: 0.05;
+  opacity: 0;
+  animation-name: bg-pulse;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes bg-pulse {
+  0% { stroke-dashoffset: 0.05; opacity: 0.95; }
+  60% { stroke-dashoffset: -1; opacity: 0.95; }
+  60.1%, 100% { stroke-dashoffset: -1; opacity: 0; }
+}
+.bg-pad {
+  fill: var(--color-bg);
+  stroke: var(--color-trace);
+  stroke-width: 1.1;
+  opacity: 0.2;
+  animation: bg-pad 3.2s ease-in-out infinite;
+}
+@keyframes bg-pad {
+  0%, 100% { opacity: 0.2; }
+  50% { opacity: 0.5; }
+}
+.bg-comp-label {
+  fill: var(--color-muted);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  opacity: 0.45;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bg-pulse { animation: none; }
+  .bg-pad { animation: none; }
+}
