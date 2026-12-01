@@ -260,9 +260,10 @@ export const projects = [
       "Keyword colour rules and independent filter windows over a live serial stream, plus retrospective search across captured output.",
       "Serial terminal with port enumeration, configurable baud and flow control, auto-reconnect, and a send box with command history.",
       "Millisecond timestamps, RX/TX indicators, hex/ASCII views, CR/LF normalisation, and raw session logging to disk.",
-      "Ships for Windows (installer and portable) and Linux (AppImage, .deb, tarball) from a CMake/Ninja release pipeline.",
+      "Ships for Windows (installer and portable), macOS (Intel and Apple Silicon .dmg) and Linux (AppImage, .deb, tarball) from a CMake/Ninja release pipeline.",
     ],
-    tech: ["C++17", "Qt 6", "CMake", "Ninja", "Serial / UART", "Windows", "Linux"],
+    tech: ["C++17", "Qt 6", "CMake", "Ninja", "Serial / UART", "Windows", "macOS", "Linux"],
+    version: "1.4.0",
   },
   {
     id: "gnss-tool",

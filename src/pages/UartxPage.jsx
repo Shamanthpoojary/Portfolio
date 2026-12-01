@@ -1,12 +1,38 @@
 import { Download } from "lucide-react";
 import { GithubIcon } from "../components/BrandIcons";
-import { projects } from "../data/content";
+import { personal, projects, SITE_URL } from "../data/content";
 
 const uartx = projects.find((p) => p.id === "uartx");
+
+// SoftwareApplication structured data, so search results can show UartX as an
+// app (OS, licence, download) rather than as a plain page.
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "UartX",
+  description: uartx.description,
+  url: `${SITE_URL}/projects/uartx`,
+  applicationCategory: "DeveloperApplication",
+  applicationSubCategory: "Serial terminal / UART debugging",
+  operatingSystem: "Windows, macOS, Linux",
+  softwareVersion: uartx.version,
+  license: "https://opensource.org/licenses/MIT",
+  isAccessibleForFree: true,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  downloadUrl: uartx.releases,
+  codeRepository: uartx.repo,
+  programmingLanguage: "C++",
+  author: { "@type": "Person", "@id": `${SITE_URL}/#person`, name: personal.name, url: `${SITE_URL}/` },
+};
 
 export default function UartxPage() {
   return (
     <article className="relative border-b border-border">
+      <script
+        type="application/ld+json"
+        // JSON.stringify output is safe here: it contains no "</script".
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      />
       <div className="mx-auto max-w-3xl px-6 py-24">
         <p className="font-mono text-sm text-copper">
           <a href="/#projects" className="hover:text-trace">
