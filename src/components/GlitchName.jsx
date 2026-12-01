@@ -18,22 +18,28 @@ const DECODE_TICK = 35;
 const FIRST_GLITCH_DELAY = 1800;
 const REPEAT_EVERY = 14000;
 
+// The real <h1> always holds the plain name, so crawlers, screen readers and
+// the pre-rendered HTML all read "Shamanth S Poojary". The 0/1 scramble runs on
+// an aria-hidden copy stacked on top; the heading only fades out (opacity keeps
+// it in the accessibility tree) for the fraction of a second the copy is busy.
 export default function GlitchName({ text, className }) {
-  const [display, setDisplay] = useState(text);
+  const [display, setDisplay] = useState(null);
   const timers = useRef([]);
 
   useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
     const track = (id) => {
       timers.current.push(id);
       return id;
     };
 
     function decodeTick(revealed) {
-      setDisplay(scramble(text, revealed));
       if (revealed < text.length) {
+        setDisplay(scramble(text, revealed));
         track(setTimeout(() => decodeTick(revealed + 1), DECODE_TICK));
       } else {
-        setDisplay(text);
+        setDisplay(null);
       }
     }
 
@@ -46,12 +52,8 @@ export default function GlitchName({ text, className }) {
       }
     }
 
-    function runGlitch() {
-      scrambleTick(0);
-    }
-
-    track(setTimeout(runGlitch, FIRST_GLITCH_DELAY));
-    const interval = setInterval(runGlitch, REPEAT_EVERY);
+    track(setTimeout(() => scrambleTick(0), FIRST_GLITCH_DELAY));
+    const interval = setInterval(() => scrambleTick(0), REPEAT_EVERY);
 
     return () => {
       timers.current.forEach(clearTimeout);
@@ -60,5 +62,16 @@ export default function GlitchName({ text, className }) {
     };
   }, [text]);
 
-  return <span className={className}>{display}</span>;
+  const glitching = display !== null;
+
+  return (
+    <>
+      <h1 className={glitching ? `${className} opacity-0` : className}>{text}</h1>
+      {glitching && (
+        <span className={`${className} seg-overlay`} aria-hidden="true">
+          {display}
+        </span>
+      )}
+    </>
+  );
 }

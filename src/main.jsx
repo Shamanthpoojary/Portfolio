@@ -1,10 +1,20 @@
 import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import { normalizePath } from './routes.js'
 
-createRoot(document.getElementById('root')).render(
+const container = document.getElementById('root')
+const app = (
   <StrictMode>
-    <App />
-  </StrictMode>,
+    <App path={normalizePath(window.location.pathname)} />
+  </StrictMode>
 )
+
+// Production pages arrive pre-rendered (scripts/prerender.mjs), so React only
+// attaches to the existing HTML. The dev server serves an empty root instead.
+if (container.firstElementChild) {
+  hydrateRoot(container, app)
+} else {
+  createRoot(container).render(app)
+}

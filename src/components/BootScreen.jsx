@@ -33,7 +33,8 @@ export default function BootScreen({ onDone }) {
     <AnimatePresence>
       {visible && (
         <motion.div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-bg"
+          className="boot-failsafe fixed inset-0 z-50 flex items-center justify-center bg-bg"
+          aria-hidden="true"
           exit={{ opacity: 0 }}
           transition={{ duration: 0.4 }}
         >

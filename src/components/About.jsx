@@ -1,13 +1,13 @@
 import { motion } from "framer-motion";
-import { Cpu, Cable, Layers } from "lucide-react";
+import { Cpu, Cable, AudioLines } from "lucide-react";
 import SectionHeading from "./SectionHeading";
 import { personal } from "../data/content";
 
 const PILLARS = [
   {
     icon: Cpu,
-    title: "Bare-Metal & FreeRTOS",
-    body: "Firmware built directly on STM32 and ESP32 silicon — bare-metal and FreeRTOS-based, from board bring-up through production.",
+    title: "Bare-Metal & RTOS",
+    body: "Firmware built directly on STM32, ESP32 and nRF5 silicon — bare-metal, FreeRTOS and Zephyr, from board bring-up through production.",
   },
   {
     icon: Cable,
@@ -15,17 +15,22 @@ const PILLARS = [
     body: "Low-level peripheral drivers and hardware abstraction layers across UART, SPI, I2C, GPIO, ADC and EEPROM/Flash.",
   },
   {
-    icon: Layers,
-    title: "Embedded GUI",
-    body: "Touchscreen interfaces in LVGL with custom display drivers, plus Qt/C++ desktop tooling for device configuration.",
+    icon: AudioLines,
+    title: "Audio Products",
+    body: "TWS earbuds, soundbars and party speakers end to end: schematic and PCB, I2S, codecs and amplifiers, DSP tuning, through to release.",
   },
 ];
 
-export default function About() {
+export default function About({ standalone = false }) {
   return (
     <section id="about" className="relative border-b border-border">
       <div className="mx-auto max-w-6xl px-6 py-24">
-        <SectionHeading index="01" title="About" subtitle="A quick datasheet on how I work." />
+        <SectionHeading
+          index="01"
+          title={standalone ? "About Shamanth Poojary" : "About"}
+          level={standalone ? 1 : 2}
+          subtitle="A quick datasheet on how I work."
+        />
 
         <div className="grid gap-10 lg:grid-cols-5">
           <motion.div
@@ -48,9 +53,9 @@ export default function About() {
   "role": "`}<span className="text-copper">{personal.role}</span>{`",
   "based_in": "`}<span className="text-text">{personal.location}</span>{`",
   "focus": [
-    "bare-metal & FreeRTOS",
+    "bare-metal & RTOS firmware",
     "peripheral drivers",
-    "embedded GUI"
+    "audio hardware & firmware"
   ],
   "status": "`}<span className="text-trace">actively building</span>{`"
 }`}
@@ -68,6 +73,14 @@ export default function About() {
             >
               {personal.summary}
             </motion.p>
+
+            {!standalone && (
+              <p className="font-mono text-sm">
+                <a href="/about" className="text-trace hover:underline">
+                  more about me →
+                </a>
+              </p>
+            )}
 
             <div className="grid gap-4 sm:grid-cols-3">
               {PILLARS.map((p, i) => (

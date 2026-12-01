@@ -118,6 +118,53 @@ body {
   user-select: none;
 }
 
+/* The aria-hidden 0/1 scramble, drawn over the real <h1> while it runs. */
+.seg-slot > .seg-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Boot screen safety net: the overlay is in the pre-rendered HTML, so if the
+   script never runs (blocked, crashed, crawler) it still clears itself. */
+.boot-failsafe {
+  animation: boot-failsafe 0.4s ease 2.6s forwards;
+}
+@keyframes boot-failsafe {
+  to { opacity: 0; visibility: hidden; pointer-events: none; }
+}
+
+/* Experience timeline LED: dark until its role scrolls into the reading line,
+   then it lights with a bloom like a real indicator LED. */
+.timeline-led {
+  transition: background-color 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease;
+}
+.timeline-led[data-lit="true"] {
+  border-color: var(--color-trace);
+  box-shadow:
+    0 0 0 3px rgba(46, 230, 168, 0.12),
+    0 0 18px 4px rgba(46, 230, 168, 0.45);
+}
+.timeline-led[data-lit="true"] > .timeline-led-die {
+  background-color: var(--color-trace);
+  box-shadow: 0 0 10px 3px rgba(46, 230, 168, 0.9);
+  animation: led-flicker 2.4s ease-in-out infinite;
+}
+@keyframes led-flicker {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline-led,
+  .timeline-led > .timeline-led-die {
+    transition: none;
+    animation: none !important;
+  }
+}
+
 .pcb-grid-bg {
   background-image:
     linear-gradient(rgba(46, 230, 168, 0.06) 1px, transparent 1px),

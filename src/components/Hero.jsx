@@ -12,7 +12,8 @@ const STAT_ICONS = [ResistorIcon, ChipIcon, CapacitorIcon];
 const ROLES = [
   "Embedded Firmware Engineer",
   "Bare-Metal & FreeRTOS Developer",
-  "Peripheral Drivers — UART / SPI / I2C",
+  "Peripheral Drivers — UART / SPI / I2C / I2S",
+  "Audio Products — TWS, Soundbars, Speakers",
   "Embedded GUI — LVGL & Qt",
 ];
 
@@ -64,22 +65,19 @@ export default function Hero() {
           {"// hello_world.c"}
         </motion.p>
 
-        <motion.h1
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.6 }}
-          className="max-w-3xl"
-        >
-          <span className="block font-mono text-xl font-semibold text-muted sm:text-2xl">
+        {/* Not faded in: the name is the one thing that must be visible in the
+            pre-rendered HTML before any script runs. */}
+        <div className="max-w-3xl">
+          <p className="block font-mono text-xl font-semibold text-muted sm:text-2xl">
             I&apos;m
-          </span>
-          <span className="seg-slot mt-3 block text-[1.15rem] sm:text-[1.6rem] md:text-[2.1rem]">
+          </p>
+          <div className="seg-slot mt-3 block text-[1.15rem] sm:text-[1.6rem] md:text-[2.1rem]">
             <span className="name-retro seg-ghost" aria-hidden="true">
               {personal.name.replace(/\S/g, "8")}
             </span>
             <GlitchName text={personal.name} className="name-retro block" />
-          </span>
-        </motion.h1>
+          </div>
+        </div>
 
         <div className="mt-4 h-8 font-mono text-lg text-muted sm:text-xl">
           <span className="text-copper">$</span> {typed}
@@ -92,7 +90,7 @@ export default function Hero() {
           transition={{ delay: 0.6, duration: 0.6 }}
           className="mt-6 max-w-xl text-base text-muted sm:text-lg"
         >
-          {personal.summary}
+          {personal.bio}
         </motion.p>
 
         <motion.div

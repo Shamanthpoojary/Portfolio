@@ -80,8 +80,13 @@ export default function Projects() {
                 ))}
               </div>
 
-              {(p.repo || p.releases) && (
+              {(p.page || p.repo || p.releases) && (
                 <div className="mt-4 flex flex-wrap items-center gap-4 font-mono text-xs">
+                  {p.page && (
+                    <a href={p.page} className="inline-flex items-center gap-1.5 text-text hover:text-trace hover:underline">
+                      read more →
+                    </a>
+                  )}
                   {p.repo && (
                     <a
                       href={p.repo}

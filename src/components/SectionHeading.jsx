@@ -1,6 +1,9 @@
 import { motion } from "framer-motion";
 
-export default function SectionHeading({ index, title, subtitle }) {
+// `level` lets a section lead its own page: on /about or /experience the
+// section title is that page's <h1>; on the home page it stays an <h2>.
+export default function SectionHeading({ index, title, subtitle, level = 2 }) {
+  const Heading = level === 1 ? "h1" : "h2";
   return (
     <motion.div
       className="mb-12"
@@ -14,9 +17,9 @@ export default function SectionHeading({ index, title, subtitle }) {
         <span>{index}</span>
         <span className="h-px flex-1 max-w-16 bg-border-hi" />
       </div>
-      <h2 className="mt-2 font-mono text-2xl font-bold text-text sm:text-3xl">
+      <Heading className="mt-2 font-mono text-2xl font-bold text-text sm:text-3xl">
         {title}
-      </h2>
+      </Heading>
       {subtitle && (
         <p className="mt-2 max-w-2xl text-sm text-muted sm:text-base">{subtitle}</p>
       )}

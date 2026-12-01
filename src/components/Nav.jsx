@@ -1,17 +1,20 @@
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 
-const LINKS = [
-  { href: "#about", label: "about" },
-  { href: "#experience", label: "experience" },
-  { href: "#skills", label: "skills" },
-  { href: "#projects", label: "projects" },
-  { href: "#education", label: "education" },
-  { href: "#availability", label: "freelance" },
-  { href: "#contact", label: "contact" },
+const SECTIONS = [
+  { id: "about", label: "about" },
+  { id: "experience", label: "experience" },
+  { id: "skills", label: "skills" },
+  { id: "projects", label: "projects" },
+  { id: "education", label: "education" },
+  { id: "availability", label: "freelance" },
+  { id: "contact", label: "contact" },
 ];
 
-export default function Nav() {
+// On the home page the links scroll to sections; on any other page they lead
+// back to the matching section of the home page.
+export default function Nav({ home = true }) {
+  const LINKS = SECTIONS.map((s) => ({ href: `${home ? "" : "/"}#${s.id}`, label: s.label }));
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -30,7 +33,7 @@ export default function Nav() {
       }`}
     >
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-        <a href="#top" className="flex items-center gap-2 font-mono text-sm font-semibold">
+        <a href={home ? "#top" : "/"} className="flex items-center gap-2 font-mono text-sm font-semibold">
           <span className="relative flex h-2.5 w-2.5">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-trace opacity-60" />
             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-trace" />

@@ -10,14 +10,15 @@ import Education from "./components/Education";
 import Availability from "./components/Availability";
 import Contact from "./components/Contact";
 import Footer from "./components/Footer";
+import UartxPage from "./pages/UartxPage";
 
-function App() {
+function HomePage() {
   const [booted, setBooted] = useState(false);
 
-  // The browser resolves a deep link's #hash before the boot screen finishes
-  // rendering the page behind it, so the jump is lost. Redo it once the boot
-  // screen is out of the way, instantly rather than smoothly — a deep link
-  // should land where it was aimed, not scroll the whole page first.
+  // The browser resolves a deep link's #hash before the boot screen finishes,
+  // so the jump is lost. Redo it once the boot screen is out of the way,
+  // instantly rather than smoothly — a deep link should land where it was
+  // aimed, not scroll the whole page first.
   useEffect(() => {
     if (!booted) return;
     const id = decodeURIComponent(window.location.hash.slice(1));
@@ -25,30 +26,61 @@ function App() {
     document.getElementById(id)?.scrollIntoView({ behavior: "auto", block: "start" });
   }, [booted]);
 
+  // The page itself is always rendered and visible underneath; the boot screen
+  // is only an overlay on top of it.
   return (
     <>
       <BootScreen onDone={() => setBooted(true)} />
-      <div
-        className={`min-h-screen transition-opacity duration-700 ${
-          booted ? "opacity-100" : "opacity-0"
-        }`}
-      >
-        <Nav />
-        <main>
-          <Hero />
-          <About />
-          <Experience />
-          <div className="h-1.5 pcb-edge" aria-hidden="true" />
-          <Skills />
-          <Projects />
-          <Education />
-          <Availability />
-          <div className="h-1.5 pcb-edge" aria-hidden="true" />
-          <Contact />
-        </main>
-        <Footer />
-      </div>
+      <Hero />
+      <About />
+      <Experience />
+      <div className="h-1.5 pcb-edge" aria-hidden="true" />
+      <Skills />
+      <Projects />
+      <Education />
+      <Availability />
+      <div className="h-1.5 pcb-edge" aria-hidden="true" />
+      <Contact />
     </>
+  );
+}
+
+function AboutPage() {
+  return (
+    <>
+      <About standalone />
+      <Skills />
+      <Education />
+    </>
+  );
+}
+
+function ExperiencePage() {
+  return (
+    <>
+      <Experience standalone />
+      <Education />
+    </>
+  );
+}
+
+const PAGES = {
+  "/": HomePage,
+  "/about": AboutPage,
+  "/experience": ExperiencePage,
+  "/projects/uartx": UartxPage,
+};
+
+function App({ path = "/" }) {
+  const Page = PAGES[path] ?? HomePage;
+  return (
+    <div className="min-h-screen">
+      <Nav home={path === "/"} />
+      <main>
+        <Page />
+      </main>
+      <Footer />
+    </div>
   );
 }
 

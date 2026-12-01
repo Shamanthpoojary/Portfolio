@@ -29,7 +29,6 @@ export default function Education() {
               </span>
             </div>
             <p className="mt-1 text-sm text-copper">{education.degree}</p>
-            <p className="mt-1 text-sm text-muted">GPA: {education.gpa}</p>
 
             <div className="mt-4 flex flex-wrap gap-2">
               {education.coursework.map((c) => (
