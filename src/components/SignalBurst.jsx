@@ -41,28 +41,70 @@ function ceilingAt(x, y, obstacles) {
     .reduce((m, o) => Math.max(m, o.b), 0);
 }
 
-function topFan(n, w, obstacles) {
+function topFan(n, w, h, obstacles) {
   const y0 = n.t - 4;
+  // Start points along the top of the name, at least PITCH apart but not
+  // evenly spaced.
   const xs = [];
-  for (let x = n.l + 12; x <= n.r - 8; x += PITCH) xs.push(x);
+  for (let x = n.l + 12; x <= n.r - 8; x += PITCH + rnd(0, 14)) xs.push(x);
 
-  // How many nested right turns fit between the name and the section top.
-  const room = Math.floor((y0 - TURN - 18 - TOP_MARGIN) / PITCH) + 1;
-  const nRight = Math.max(0, Math.min(room, Math.round(xs.length * RIGHT_SHARE)));
-  const straight = xs.slice(0, xs.length - nRight);
-  const right = xs.slice(xs.length - nRight);
+  // Climb heights for the right-turning traces: the leftmost climbs highest,
+  // so the turned runs stack without crossing. Spacing is PITCH plus a bit
+  // of randomness, limited by the room between the name and section top.
+  const right = [];
+  let rise = 18 + rnd(0, 10);
+  for (let k = xs.length - 1; k >= 0 && right.length < Math.round(xs.length * RIGHT_SHARE); k--) {
+    if (y0 - rise - TURN < TOP_MARGIN) break;
+    right.unshift({ x: xs[k], rise });
+    rise += PITCH + rnd(0, 14);
+  }
+  const straight = xs.slice(0, xs.length - right.length);
 
   const routes = [];
   for (const x of straight) {
     const stop = Math.max(ceilingAt(x, y0, obstacles) + 14, y0 - rnd(60, 220), TOP_MARGIN);
     if (y0 - stop >= 24) routes.push([[x, y0], [x, stop]]);
   }
-  right.forEach((x, j) => {
-    const rise = 18 + (right.length - 1 - j) * PITCH; // leftmost climbs highest
-    const yh = y0 - rise - TURN;
-    const end = rnd(Math.max(x + 120, w * 0.5), w - 40);
-    routes.push([[x, y0], [x, y0 - rise], [x + TURN, yh], [end, yh]]);
-  });
+
+  // Right-turning traces, lowest first. Each runs right, then most bend 45°
+  // down-right into the open space beside the text and run right again.
+  // A lower trace bends first; every higher one bends further right and
+  // finishes above it, so they spread out without crossing.
+  const others = obstacles.filter((o) => !o.name);
+  let prevTurnX = -Infinity;
+  let prevFloor = Infinity; // lowest y the next (higher) trace may reach
+  for (let j = right.length - 1; j >= 0; j--) {
+    const { x, rise: r } = right[j];
+    const yh = y0 - r - TURN;
+    const pts = [[x, y0], [x, y0 - r], [x + TURN, yh]];
+
+    const maxDrop = Math.min(prevFloor - PITCH - yh, h * 0.85 - yh);
+    const drop = Math.random() < 0.85 && maxDrop > 60 ? rnd(Math.min(120, maxDrop), Math.min(maxDrop, 380)) : 0;
+    if (drop > 0) {
+      // Bend once clear of any text in the band the diagonal passes through.
+      const clearX = rightEdgeIn(others, yh - 4, yh + drop + 4) + 18;
+      const turnX = Math.max(x + TURN + 30, prevTurnX + 44 + rnd(0, 110), clearX + rnd(0, 140));
+      const run = rnd(80, 420);
+      if (turnX + drop + 40 > w - 30) continue;
+      let ex = Math.min(turnX + drop + run, w - 30);
+      let ey = yh + drop;
+      pts.push([turnX, yh], [turnX + drop, ey], [ex, ey]);
+      // Sometimes a second bend carries it further down-right.
+      const d2 = rnd(40, 160);
+      if (Math.random() < 0.5 && ex + d2 + 60 < w - 30 && ey + d2 < Math.min(h * 0.85, prevFloor - PITCH)) {
+        ey += d2;
+        pts.push([ex + d2, ey]);
+        ex = Math.min(ex + d2 + rnd(40, 240), w - 30);
+        pts.push([ex, ey]);
+      }
+      prevTurnX = turnX;
+      prevFloor = ey; // higher traces must finish above this one
+    } else {
+      pts.push([rnd(Math.max(x + 160, w * 0.6), w - 40), yh]);
+      prevFloor = yh;
+    }
+    routes.push(pts);
+  }
   return routes;
 }
 
@@ -115,7 +157,7 @@ function leftRoute(n) {
   return [[x, y], [x - out, y], [x - out - Math.abs(jog), y + jog], [x - out - Math.abs(jog) - rnd(30, 140), y + jog]];
 }
 
-function makeTraces(n, w, obstacles) {
+function makeTraces(n, w, h, obstacles) {
   const routes = [];
   const accept = (pts) => {
     // Clear of the text, and at least MIN_GAP from every other trace.
@@ -126,7 +168,24 @@ function makeTraces(n, w, obstacles) {
     return false;
   };
 
-  topFan(n, w, obstacles).forEach(accept);
+  // The fan is random, and a trace that lands too close to another is
+  // dropped, so build it a few times and keep the attempt that spreads the
+  // most traces down-right into the open space.
+  const goesDownRight = (pts) => pts.some((q, i) => i && q[0] > pts[i - 1][0] + 5 && q[1] > pts[i - 1][1] + 5);
+  let best = [];
+  let bestScore = -1;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const kept = [];
+    for (const pts of topFan(n, w, h, obstacles)) {
+      if (isClear(pts, obstacles, { skipFirst: true }) && farEnough(pts, kept)) kept.push(pts);
+    }
+    const score = kept.filter(goesDownRight).length * 10 + kept.length;
+    if (score > bestScore) {
+      best = kept;
+      bestScore = score;
+    }
+  }
+  best.forEach(accept);
   for (let i = 0; i < 12 && !accept(rightRoute(n, w)); i++);
   for (let i = 0; i < 20 && !accept(bottomGapRoute(n, w, obstacles)); i++);
   for (let i = 0; i < 12 && !accept(leftRoute(n)); i++);
@@ -167,7 +226,7 @@ export default function SignalBurst({ targetRef, containerRef, active }) {
       const c = container.getBoundingClientRect();
       const obstacles = collectObstacles(container);
 
-      setBurst({ w: c.width, h: c.height, traces: makeTraces(name, c.width, obstacles) });
+      setBurst({ w: c.width, h: c.height, traces: makeTraces(name, c.width, c.height, obstacles) });
       done = setTimeout(() => setBurst(null), BURST_MS);
     });
 
