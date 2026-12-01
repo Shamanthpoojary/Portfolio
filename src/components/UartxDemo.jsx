@@ -1,232 +1,411 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Play, Pause, Trash2, X, Download } from "lucide-react";
-import { GithubIcon } from "./BrandIcons";
 import { projects } from "../data/content";
 
 const uartx = projects.find((p) => p.id === "uartx");
 
-// A simulated firmware log: a TWS earbud chattering over UART. Mostly routine
-// debug noise, with the occasional warning or error buried in it — exactly the
-// situation UartX is built for.
+// Colours, fonts and line format are taken from the UartX app itself
+// (src/theme.cpp, src/appconstants.h, src/colorrules.cpp), so the demo looks
+// like the real window rather than like this site.
+const C = {
+  window: "#141414",
+  ribbon: "#1a1a1a",
+  group: "#202020",
+  border: "#2e2e2e",
+  borderHi: "#3a3a3a",
+  button: "#2a2a2a",
+  primary: "#4a4a4a",
+  field: "#121212",
+  termBg: "#0c0c0c",
+  termFg: "#cccccc",
+  text: "#d8d8d8",
+  label: "#b4b4b4",
+  dim: "#7d7d7d",
+  tx: "#7f93a8",
+  sys: "#5c6370",
+};
+
+const RULES = [
+  { key: "E", name: "Error", color: "#ff5555" },
+  { key: "W", name: "Warning", color: "#e5c07b" },
+  { key: "I", name: "Info", color: "#61afef" },
+  { key: "D", name: "Debug", color: "#8a8f98" },
+];
+
+const MONO = 'Consolas, "Lucida Console", Menlo, Monaco, "DejaVu Sans Mono", monospace';
+const UI = '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
+
+// A simulated TWS earbud chattering over UART: mostly routine debug noise,
+// with the odd warning or error buried in it.
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const rnd = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
 
 const SOURCES = [
-  { w: 30, make: () => `D/AUDIO: i2s dma half-complete, frames=${rnd(240, 256)}` },
-  { w: 18, make: () => `D/BT: rx acl len=${rnd(40, 900)} handle=0x00${pick(["40", "41"])}` },
-  { w: 12, make: () => `I/BT: a2dp stream ${pick(["SBC", "AAC"])} bitpool=${rnd(48, 53)} rssi=-${rnd(48, 72)}dBm` },
-  { w: 10, make: () => `D/SENSOR: in-ear prox=${rnd(800, 1400)} wear=${pick(["1", "1", "1", "0"])}` },
-  { w: 8, make: () => `I/BATT: ${(3.7 + Math.random() * 0.45).toFixed(2)}V ${rnd(40, 100)}% temp=${rnd(29, 36)}C` },
-  { w: 6, make: () => `D/OS: idle ${rnd(62, 88)}% heap free=${rnd(18, 24)}k` },
-  { w: 4, make: () => `I/TWS: sniff ${pick(["enter", "exit"])} peer link ok` },
-  { w: 2, make: () => `W/AUDIO: i2s underrun, inserted ${rnd(1, 4)} silent frames` },
-  { w: 2, make: () => `W/BT: a2dp tx queue ${rnd(80, 98)}% full` },
-  { w: 1, make: () => `E/I2C: NACK from codec @0x1A, retry ${rnd(1, 3)}/3` },
-  { w: 1, make: () => `E/TWS: peer link supervision timeout, reconnecting` },
+  { w: 22, lvl: "D", tag: "I2S", make: () => `dma half-complete frames=${rnd(240, 256)}` },
+  { w: 16, lvl: "D", tag: "BT", make: () => `rx acl len=${rnd(40, 900)} handle=0x00${pick(["40", "41"])}` },
+  { w: 10, lvl: "I", tag: "A2DP", make: () => `stream ${pick(["SBC", "AAC"])} bitpool=${rnd(48, 53)} rssi=-${rnd(48, 72)}dBm` },
+  { w: 9, lvl: "D", tag: "SENS", make: () => `in-ear prox=${rnd(800, 1400)} wear=${pick([1, 1, 1, 0])}` },
+  { w: 7, lvl: "I", tag: "BATT", make: () => `vbat ${(3.7 + Math.random() * 0.45).toFixed(2)}V ${rnd(40, 100)}% t=${rnd(29, 36)}C` },
+  { w: 7, lvl: "D", tag: "MEM", make: () => `heap free=${rnd(18, 24)}KB/32KB` },
+  { w: 6, lvl: "D", tag: "TASK", make: () => `idle=${rnd(62, 92)}% max_stack=audio ${rnd(600, 900)}/1024B` },
+  { w: 4, lvl: "I", tag: "TWS", make: () => `sniff ${pick(["enter", "exit"])} peer link ok` },
+  { w: 3, lvl: "W", tag: "I2S", make: () => `underrun, inserted ${rnd(1, 4)} silent frames` },
+  { w: 2, lvl: "W", tag: "A2DP", make: () => `tx queue ${rnd(80, 98)}% full` },
+  { w: 2, lvl: "E", tag: "CODEC", make: () => `i2c NACK @0x1A, retry ${rnd(1, 3)}/3` },
+  { w: 1, lvl: "E", tag: "TWS", make: () => "peer link supervision timeout, reconnecting" },
 ];
 const TOTAL_W = SOURCES.reduce((s, x) => s + x.w, 0);
 
-function nextMessage() {
+function nextSource() {
   let r = Math.random() * TOTAL_W;
-  for (const s of SOURCES) {
-    if ((r -= s.w) < 0) return s.make();
-  }
-  return SOURCES[0].make();
+  for (const s of SOURCES) if ((r -= s.w) < 0) return s;
+  return SOURCES[0];
 }
 
 function stamp(ms) {
-  const h = String(Math.floor(ms / 3600000)).padStart(2, "0");
   const m = String(Math.floor(ms / 60000) % 60).padStart(2, "0");
   const s = String(Math.floor(ms / 1000) % 60).padStart(2, "0");
-  return `${h}:${m}:${s}.${String(ms % 1000).padStart(3, "0")}`;
+  return `[${m}:${s}.${String(ms % 1000).padStart(3, "0")}]`;
 }
 
-// UartX-style keyword colour rules.
-function lineColor(text) {
-  if (text.startsWith("E/")) return "text-danger";
-  if (text.startsWith("W/")) return "text-amber";
-  if (text.includes("/BT") || text.includes("/TWS")) return "text-trace";
-  if (text.includes("/AUDIO")) return "text-copper";
-  return "text-muted";
+function makeLine(id, t) {
+  const src = nextSource();
+  return { id, t, lvl: src.lvl, text: `${stamp(t)} |${src.lvl}| ${src.tag.padEnd(5)} ${src.make()}` };
 }
 
-// "E/|W/" style patterns: plain text, case-insensitive, | means OR.
-function makeMatcher(pattern) {
-  const terms = pattern
-    .split("|")
-    .map((t) => t.trim().toLowerCase())
-    .filter(Boolean);
-  if (terms.length === 0) return () => true;
-  return (text) => {
-    const lower = text.toLowerCase();
-    return terms.some((t) => lower.includes(t));
-  };
-}
+const REPLIES = {
+  help: ["commands: help, version, reboot, batt"],
+  version: ["fw tws-demo 1.4.0 (UartX demo)"],
+  batt: () => [`vbat ${(3.7 + Math.random() * 0.45).toFixed(2)}V ${rnd(40, 100)}%`],
+  reboot: ["rebooting...", "boot: rom ok, app @0x2C000000", "bt stack up, waiting for peer"],
+};
 
 const MAX_LINES = 3000;
-const SHOWN = 250;
-const PRESETS = ["E/|W/", "BT", "AUDIO", "BATT"];
+const SHOWN = 300;
+const PRESETS = ["|E|", "|W|", "A2DP", "BATT"];
 
-function LogPane({ lines, label, count, empty }) {
-  const ref = useRef(null);
-  const stick = useRef(true);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [lines]);
-
+function Btn({ children, primary, ...props }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col rounded border border-border bg-bg">
-      <div className="flex items-center justify-between border-b border-border px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-muted">
-        <span>{label}</span>
-        <span>{count.toLocaleString()} lines</span>
-      </div>
-      <div
-        ref={ref}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
-        }}
-        className="h-48 overflow-y-auto px-3 py-2 font-mono text-[11px] leading-relaxed sm:h-64"
-      >
-        {lines.length === 0 ? (
-          <p className="text-muted/60">{empty}</p>
-        ) : (
-          lines.map((l) => (
-            <div key={l.id} className="whitespace-pre-wrap break-all">
-              <span className="text-muted/50">[{stamp(l.t)}] </span>
-              <span className={lineColor(l.text)}>{l.text}</span>
-            </div>
-          ))
-        )}
+    <button
+      type="button"
+      {...props}
+      style={{
+        background: primary ? C.primary : C.button,
+        borderColor: primary ? "#666666" : C.borderHi,
+        color: primary ? "#ffffff" : C.text,
+        fontWeight: primary ? 700 : 400,
+      }}
+      className="shrink-0 rounded border px-3 py-1 text-[12px] hover:brightness-125"
+    >
+      {children}
+    </button>
+  );
+}
+
+function Check({ checked, onChange, children, swatch }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-[12px]" style={{ color: C.text }}>
+      <input type="checkbox" checked={checked} onChange={onChange} className="h-3.5 w-3.5 accent-[#5a5a5a]" />
+      {swatch && <span className="inline-block h-2.5 w-2.5" style={{ background: swatch }} />}
+      {children}
+    </label>
+  );
+}
+
+function Group({ title, children }) {
+  return (
+    <div
+      className="flex shrink-0 flex-col justify-between rounded border px-3 pb-1 pt-2"
+      style={{ background: C.group, borderColor: C.border }}
+    >
+      <div className="flex items-center gap-2">{children}</div>
+      <div className="mt-1 text-center text-[10px]" style={{ color: C.dim }}>
+        {title}
       </div>
     </div>
   );
 }
 
-function DemoConsole({ onClose }) {
-  const [lines, setLines] = useState([]);
-  const [paused, setPaused] = useState(false);
-  const [pattern, setPattern] = useState("E/|W/");
-  const [rx, setRx] = useState(false);
-  const idRef = useRef(0);
-  const clockRef = useRef(rnd(1200, 4000));
-
+function Terminal({ lines, colorFor, autoscroll, empty }) {
+  const ref = useRef(null);
   useEffect(() => {
-    if (paused) return;
-    const timer = setInterval(() => {
-      const burst = rnd(1, 3);
-      const fresh = [];
-      for (let i = 0; i < burst; i++) {
-        clockRef.current += rnd(3, 40);
-        fresh.push({ id: idRef.current++, t: clockRef.current, text: nextMessage() });
-      }
-      setLines((prev) => {
-        const next = prev.concat(fresh);
-        return next.length > MAX_LINES ? next.slice(next.length - MAX_LINES) : next;
-      });
-      setRx(true);
-      setTimeout(() => setRx(false), 40);
-    }, 90);
-    return () => clearInterval(timer);
-  }, [paused]);
-
-  // The filter runs over everything recorded so far, not just new lines —
-  // change the pattern and earlier matches appear immediately.
-  const matches = useMemo(() => {
-    const match = makeMatcher(pattern);
-    return lines.filter((l) => match(l.text));
-  }, [lines, pattern]);
+    if (autoscroll && ref.current) ref.current.scrollTop = ref.current.scrollHeight;
+  }, [lines, autoscroll]);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3 font-mono text-xs">
-        <span className="flex items-center gap-1.5 rounded border border-border-hi px-2 py-1 text-text">
-          <span
-            className={`h-2 w-2 rounded-full ${rx && !paused ? "bg-trace shadow-[0_0_6px_rgba(46,230,168,0.9)]" : "bg-border-hi"}`}
-          />
-          RX
+    <div
+      ref={ref}
+      className="min-h-0 flex-1 overflow-auto border px-2 py-1"
+      style={{ background: C.termBg, borderColor: C.border, fontFamily: MONO }}
+    >
+      {lines.length === 0 ? (
+        <div className="text-[12px]" style={{ color: C.sys }}>
+          {empty}
+        </div>
+      ) : (
+        lines.map((l) => (
+          <div key={l.id} className="whitespace-pre text-[12px] leading-[1.45]" style={{ color: colorFor(l) }}>
+            {l.text}
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+function DemoWindow({ onClose }) {
+  const [lines, setLines] = useState([]);
+  const [connected, setConnected] = useState(true);
+  const [autoscroll, setAutoscroll] = useState(true);
+  const [rules, setRules] = useState({ E: true, W: true, I: true, D: false });
+  const [filter, setFilter] = useState("|E|");
+  const [cmd, setCmd] = useState("");
+  const [rxBytes, setRxBytes] = useState(0);
+  const idRef = useRef(0);
+  const clockRef = useRef(0);
+  const logName = useRef(
+    `uartx_${new Date().toISOString().slice(0, 10)}_COM5_${String(rnd(100000, 235959))}.log`
+  );
+
+  const push = (fresh) => {
+    setLines((prev) => {
+      const next = prev.concat(fresh);
+      return next.length > MAX_LINES ? next.slice(next.length - MAX_LINES) : next;
+    });
+    setRxBytes((b) => b + fresh.reduce((s, l) => s + l.text.length + 2, 0));
+  };
+
+  // Start with some captured history, so the filter has something to search
+  // the moment the window opens.
+  useEffect(() => {
+    const history = [];
+    for (let i = 0; i < 180; i++) {
+      clockRef.current += rnd(8, 60);
+      history.push(makeLine(idRef.current++, clockRef.current));
+    }
+    push(history);
+  }, []);
+
+  useEffect(() => {
+    if (!connected) return;
+    const timer = setInterval(() => {
+      const fresh = [];
+      for (let i = rnd(1, 3); i > 0; i--) {
+        clockRef.current += rnd(8, 60);
+        fresh.push(makeLine(idRef.current++, clockRef.current));
+      }
+      push(fresh);
+    }, 110);
+    return () => clearInterval(timer);
+  }, [connected]);
+
+  const colorFor = (l) => {
+    if (l.color) return l.color;
+    const rule = RULES.find((r) => r.key === l.lvl);
+    return rule && rules[rule.key] ? rule.color : C.termFg;
+  };
+
+  // Like UartX: the text is matched literally, and the filter window searches
+  // every captured line — change it and earlier matches show up at once.
+  const matches = useMemo(() => {
+    const needle = filter.trim().toLowerCase();
+    return needle ? lines.filter((l) => l.text.toLowerCase().includes(needle)) : lines;
+  }, [lines, filter]);
+
+  function send(e) {
+    e.preventDefault();
+    const text = cmd.trim();
+    if (!text) return;
+    clockRef.current += 5;
+    const out = [{ id: idRef.current++, t: clockRef.current, lvl: "TX", text: `${stamp(clockRef.current)} >> ${text}`, color: C.tx }];
+    const reply = REPLIES[text.toLowerCase()];
+    const replyLines = typeof reply === "function" ? reply() : reply || [`unknown command '${text}', try 'help'`];
+    for (const r of replyLines) {
+      clockRef.current += rnd(2, 12);
+      out.push({ id: idRef.current++, t: clockRef.current, lvl: "I", text: `${stamp(clockRef.current)} |I| SHELL ${r}` });
+    }
+    push(out);
+    setCmd("");
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="UartX live demo"
+      className="flex h-full w-full max-w-[1120px] flex-col overflow-hidden rounded-md border shadow-2xl sm:max-h-[780px]"
+      style={{ background: C.window, borderColor: C.borderHi, color: C.text, fontFamily: UI }}
+    >
+      {/* Title bar */}
+      <div className="flex h-8 shrink-0 items-center gap-2 pl-3" style={{ background: "#1f1f1f" }}>
+        <img src="/uartx-icon.png" alt="" width="16" height="16" className="h-4 w-4 rounded-sm" />
+        <span className="truncate text-[12px]">UartX - UART Terminal &amp; Log Filter</span>
+        <span className="hidden rounded px-1.5 text-[10px] sm:inline" style={{ background: C.button, color: C.dim }}>
+          browser demo
         </span>
-        <span className="text-muted">COM7 · 921600 8N1 · simulated TWS earbud</span>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex h-full items-stretch">
+          <span aria-hidden="true" className="hidden w-11 items-center justify-center text-[13px] sm:flex" style={{ color: C.dim }}>
+            ─
+          </span>
+          <span aria-hidden="true" className="hidden w-11 items-center justify-center text-[11px] sm:flex" style={{ color: C.dim }}>
+            ▢
+          </span>
           <button
             type="button"
-            onClick={() => setPaused((p) => !p)}
-            className="flex items-center gap-1 rounded border border-border-hi px-2 py-1 text-text hover:border-trace hover:text-trace"
+            onClick={onClose}
+            aria-label="Close demo"
+            className="flex w-11 items-center justify-center text-[14px] hover:bg-[#c42b1c] hover:text-white"
           >
-            {paused ? <Play size={12} /> : <Pause size={12} />}
-            {paused ? "resume" : "pause"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setLines([])}
-            className="flex items-center gap-1 rounded border border-border-hi px-2 py-1 text-text hover:border-trace hover:text-trace"
-          >
-            <Trash2 size={12} /> clear
+            ✕
           </button>
         </div>
       </div>
 
-      <LogPane lines={lines.slice(-SHOWN)} label="Main log — recording everything" count={lines.length} empty="Waiting for data…" />
-
-      <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-        <label htmlFor="uartx-filter" className="text-copper">
-          filter:
-        </label>
-        <input
-          id="uartx-filter"
-          value={pattern}
-          onChange={(e) => setPattern(e.target.value)}
-          placeholder="e.g. E/|W/  (| = or)"
-          spellCheck={false}
-          className="min-w-0 flex-1 rounded border border-border-hi bg-bg px-2 py-1 text-text outline-none focus:border-trace"
-        />
-        {PRESETS.map((p) => (
-          <button
-            key={p}
-            type="button"
-            onClick={() => setPattern(p)}
-            className={`rounded border px-2 py-1 ${pattern === p ? "border-trace text-trace" : "border-border-hi text-muted hover:text-text"}`}
-          >
-            {p}
-          </button>
+      {/* Menu bar (decorative) */}
+      <div aria-hidden="true" className="flex shrink-0 gap-1 border-b px-2 py-0.5 text-[12px]" style={{ borderColor: C.border }}>
+        {["Session", "Settings", "Tools", "View", "Help"].map((m) => (
+          <span key={m} className="rounded px-2.5 py-1">
+            {m}
+          </span>
         ))}
       </div>
 
-      <LogPane
-        lines={matches.slice(-SHOWN)}
-        label={`Filter window — ${pattern || "everything"}`}
-        count={matches.length}
-        empty="No matching lines yet — the main log keeps recording."
-      />
+      {/* Ribbon — scrolls sideways on narrow screens instead of growing */}
+      <div className="flex shrink-0 gap-2 overflow-x-auto border-b px-2 py-2" style={{ background: C.ribbon, borderColor: C.border }}>
+        <Group title="Connection">
+          <span className="text-[12px]" style={{ color: C.label }}>
+            Port
+          </span>
+          <span className="rounded border px-2 py-1 text-[12px]" style={{ background: C.field, borderColor: C.borderHi }}>
+            COM5 ▾
+          </span>
+          <span className="text-[12px]" style={{ color: C.label }}>
+            Baud
+          </span>
+          <span className="rounded border px-2 py-1 text-[12px]" style={{ background: C.field, borderColor: C.borderHi }}>
+            921600 ▾
+          </span>
+          <Btn primary onClick={() => setConnected((c) => !c)}>
+            {connected ? "Disconnect" : "Connect"}
+          </Btn>
+        </Group>
+        <Group title="Terminal">
+          <Btn onClick={() => setLines([])}>Clear</Btn>
+          <Check checked={autoscroll} onChange={() => setAutoscroll((a) => !a)}>
+            Autoscroll
+          </Check>
+        </Group>
+        <Group title="Color rules">
+          {RULES.map((r) => (
+            <Check
+              key={r.key}
+              swatch={r.color}
+              checked={rules[r.key]}
+              onChange={() => setRules((s) => ({ ...s, [r.key]: !s[r.key] }))}
+            >
+              {r.name}
+            </Check>
+          ))}
+        </Group>
+      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-xs text-muted">
-        <p>
-          The firmware never stops logging; the filter only decides what you look at.
-        </p>
-        <div className="flex items-center gap-4 font-mono">
-          <a href={uartx.releases} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-copper hover:underline">
-            <Download size={13} /> get UartX
-          </a>
-          <a href={uartx.repo} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-trace hover:underline">
-            <GithubIcon size={13} /> source
-          </a>
-          <button type="button" onClick={onClose} className="text-text hover:text-trace sm:hidden">
-            close
-          </button>
+      {/* Main terminal + Filter window */}
+      <div className="flex min-h-0 flex-1 flex-col gap-2 p-2 lg:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <Terminal lines={lines.slice(-SHOWN)} colorFor={colorFor} autoscroll={autoscroll} empty="(cleared — still recording)" />
         </div>
+
+        <div className="flex min-h-0 flex-1 flex-col rounded border lg:max-w-[46%]" style={{ borderColor: C.borderHi }}>
+          <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1 text-[12px]" style={{ background: "#1f1f1f", borderColor: C.border }}>
+            <img src="/uartx-icon.png" alt="" width="14" height="14" className="h-3.5 w-3.5 rounded-sm" />
+            Filter - UartX
+            <span className="ml-auto" style={{ color: C.dim }}>
+              {matches.length.toLocaleString()} lines
+            </span>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-2 py-1.5">
+            <label htmlFor="uartx-demo-filter" className="text-[12px]" style={{ color: C.label }}>
+              Show lines containing:
+            </label>
+            <input
+              id="uartx-demo-filter"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              spellCheck={false}
+              className="w-28 min-w-0 flex-1 rounded border px-2 py-0.5 text-[12px] outline-none focus:border-[#7a7a7a]"
+              style={{ background: C.field, borderColor: C.borderHi, color: C.text, fontFamily: MONO }}
+            />
+            {PRESETS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setFilter(p)}
+                className="rounded border px-1.5 py-0.5 text-[11px]"
+                style={{
+                  fontFamily: MONO,
+                  background: filter === p ? C.primary : C.button,
+                  borderColor: filter === p ? "#666666" : C.borderHi,
+                  color: C.text,
+                }}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col px-2 pb-2">
+            <Terminal
+              lines={matches.slice(-SHOWN)}
+              colorFor={colorFor}
+              autoscroll={autoscroll}
+              empty="No matching lines yet — the main log keeps recording."
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Send box */}
+      <form onSubmit={send} className="flex shrink-0 items-center gap-2 px-2 pb-2">
+        <label htmlFor="uartx-demo-send" className="text-[12px]" style={{ color: C.label }}>
+          Send
+        </label>
+        <input
+          id="uartx-demo-send"
+          value={cmd}
+          onChange={(e) => setCmd(e.target.value)}
+          placeholder="Type a command and press Enter · try: help"
+          autoComplete="off"
+          className="min-w-0 flex-1 rounded border px-2 py-1 text-[12px] outline-none focus:border-[#7a7a7a]"
+          style={{ background: C.field, borderColor: C.borderHi, color: C.text }}
+        />
+        <Btn type="submit">Send</Btn>
+      </form>
+
+      {/* Status bar — always visible, holds the links */}
+      <div
+        className="flex shrink-0 items-center gap-3 border-t px-2 py-1 text-[11px]"
+        style={{ background: "#1f1f1f", borderColor: C.border, color: C.label }}
+      >
+        <span className="min-w-0 truncate">
+          {connected ? "connected" : "disconnected"} | COM5 @ 921600 | RX {rxBytes.toLocaleString()} bytes
+          <span className="hidden md:inline"> | log: {logName.current}</span>
+        </span>
+        <span className="ml-auto flex shrink-0 items-center gap-3">
+          <a href={uartx.releases} target="_blank" rel="noreferrer" className="hover:underline" style={{ color: "#9ac8ff" }}>
+            Download UartX
+          </a>
+          <a href={uartx.repo} target="_blank" rel="noreferrer" className="hover:underline" style={{ color: "#9ac8ff" }}>
+            Source
+          </a>
+        </span>
       </div>
     </div>
   );
 }
 
-// A small "live demo" button that opens a simulated UartX session in a dialog.
-// The console only mounts while open, so nothing runs (or renders on the
-// server) until someone asks for it.
+// A small "live demo" button that opens a simulated UartX window. The window
+// is sized to the viewport (it never scrolls the page) and only mounts while
+// open, so nothing runs until someone asks for it.
 export default function UartxDemoButton({ className = "" }) {
   const [open, setOpen] = useState(false);
-  const closeRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
@@ -234,7 +413,6 @@ export default function UartxDemoButton({ className = "" }) {
     document.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
@@ -246,44 +424,19 @@ export default function UartxDemoButton({ className = "" }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`inline-flex items-center gap-1.5 rounded border border-trace bg-trace/10 px-2.5 py-1 font-mono text-xs font-semibold text-trace transition-colors hover:bg-trace/20 ${className}`}
+        className={`inline-flex items-center gap-1.5 rounded border border-[#4a4a4a] bg-[#2a2a2a] px-2.5 py-1 text-xs font-semibold text-[#d8d8d8] transition-colors hover:bg-[#343434] ${className}`}
       >
-        <Play size={12} /> live demo
+        <img src="/uartx-icon.png" alt="" width="14" height="14" className="h-3.5 w-3.5 rounded-sm" />
+        live demo
       </button>
 
       {open && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-6"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-6"
+          style={{ height: "100dvh" }}
           onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="uartx-demo-title"
-            className="max-h-full w-full max-w-4xl overflow-y-auto rounded-lg border border-trace-dim bg-panel p-4 shadow-[0_0_40px_rgba(46,230,168,0.12)] sm:p-6"
-          >
-            <div className="mb-4 flex items-start justify-between gap-4">
-              <div>
-                <h2 id="uartx-demo-title" className="font-mono text-lg font-bold text-text">
-                  UartX <span className="text-trace">live demo</span>
-                </h2>
-                <p className="mt-1 text-xs text-muted">
-                  A simulated serial stream in the browser. Try a filter: the window searches
-                  everything already captured, not just new lines.
-                </p>
-              </div>
-              <button
-                ref={closeRef}
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close demo"
-                className="rounded border border-border-hi p-1.5 text-muted hover:border-trace hover:text-trace"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <DemoConsole onClose={() => setOpen(false)} />
-          </div>
+          <DemoWindow onClose={() => setOpen(false)} />
         </div>
       )}
     </>

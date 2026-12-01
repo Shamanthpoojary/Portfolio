@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowDown, Mail } from "lucide-react";
 import CircuitBackground from "./CircuitBackground";
-import { GithubIcon, LinkedinIcon } from "./BrandIcons";
+import { GithubIcon, InstagramIcon, LinkedinIcon } from "./BrandIcons";
 import { ResistorIcon, ChipIcon, CapacitorIcon } from "./ElectronicIcons";
 import GlitchName from "./GlitchName";
 import { personal, stats } from "../data/content";
@@ -62,7 +62,7 @@ export default function Hero() {
           transition={{ delay: 0.1, duration: 0.5 }}
           className="mb-4 font-mono text-sm text-copper"
         >
-          {"// hello_world.c"}
+          {"// blink_led.c"}
         </motion.p>
 
         {/* Not faded in: the name is the one thing that must be visible in the
@@ -120,6 +120,9 @@ export default function Hero() {
             </a>
             <a href={personal.github} target="_blank" rel="noreferrer" aria-label="GitHub" className="hover:text-trace">
               <GithubIcon size={18} />
+            </a>
+            <a href={personal.instagram} target="_blank" rel="noreferrer" aria-label="Instagram" className="hover:text-trace">
+              <InstagramIcon size={18} />
             </a>
           </div>
         </motion.div>

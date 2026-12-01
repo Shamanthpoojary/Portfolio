@@ -1,13 +1,13 @@
 import { motion } from "framer-motion";
-import { Mail, MessageSquare, MapPin, Zap } from "lucide-react";
+import { Mail, MapPin, Zap } from "lucide-react";
 import SectionHeading from "./SectionHeading";
 import ContactForm from "./ContactForm";
-import { GithubIcon, LinkedinIcon } from "./BrandIcons";
+import { GithubIcon, InstagramIcon, LinkedinIcon } from "./BrandIcons";
 import { personal } from "../data/content";
 
 const LEFT_PINS = [
   { num: "1", icon: Mail, label: "EMAIL", value: personal.email, href: `mailto:${personal.email}` },
-  { num: "2", icon: MessageSquare, label: "MESSAGE", value: "Use the form below", href: "#send-message" },
+  { num: "2", icon: InstagramIcon, label: "INSTAGRAM", value: personal.instagramHandle, href: personal.instagram },
   { num: "3", icon: MapPin, label: "LOCATION", value: personal.location, href: undefined },
 ];
 

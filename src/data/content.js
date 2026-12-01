@@ -16,6 +16,8 @@ export const personal = {
   email: "shamanth25402@gmail.com",
   linkedin: "https://www.linkedin.com/in/shamanth-poojary-3489631a0/",
   github: "https://github.com/Shamanthpoojary",
+  instagram: "https://www.instagram.com/yan.shamanth/",
+  instagramHandle: "@yan.shamanth",
   summary:
     "Embedded Firmware Engineer specializing in bare-metal and RTOS-based firmware in Embedded C/C++ on ARM Cortex-M platforms (STM32, ESP32, Nordic nRF5). Develops low-level peripheral drivers (GPIO, I2C, SPI, UART), hardware abstraction layers and LVGL-based embedded GUIs; owns board bring-up, firmware debugging and hardware validation using JTAG/SWD, GDB and logic analyzers. Currently driving end-to-end hardware and firmware development of audio products (TWS earbuds, soundbars, party speakers), from schematic and PCB design to firmware, audio tuning and product release, with additional depth in Bluetooth Classic and BLE, GNSS signal processing, Embedded Linux and Yocto.",
 };
