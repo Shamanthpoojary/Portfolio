@@ -22,6 +22,9 @@ import {
 // the server renders an empty layer and the traces draw in after load.
 
 const MARGIN = 20; // routes start/end this far outside the section
+const PULSE_PX = 24; // length of every travelling pulse
+const PULSE_SPACING = 260; // distance between consecutive pulses on a trace
+const PULSE_SPEED = 170; // px per second
 
 // Straight run across a gap between text rows, with an optional 45° jog in
 // the open area right of the content.
@@ -135,19 +138,25 @@ function build(w, h, obstacles) {
     t.pads = [...t.pads, placed.comp.start, placed.comp.end];
   }
 
-  return traces.map((t, i) => {
-    const len = pathLength(t.pts);
-    const travel = Math.min(7, Math.max(2.2, len / 260));
-    return {
-      id: i,
-      d: toPath(t.pts),
-      pads: t.pads,
-      comp: t.comp,
-      delay: rnd(0, 4),
-      cycle: travel / 0.6, // pulse travels for 60% of each cycle, then rests
-      draw: i * 0.08,
-    };
-  });
+  // Every pulse is the same short length and speed, whatever the trace's
+  // length; each trace carries a steady stream of them, PULSE_SPACING apart.
+  // The pulse path's pathLength is set so that one unit = one pulse + one
+  // gap; the CSS animation then slides the dash pattern by exactly 1 unit
+  // per cycle on every trace, which loops seamlessly.
+  const period = PULSE_PX + PULSE_SPACING;
+  const dur = period / PULSE_SPEED;
+  return traces.map((t, i) => ({
+    id: i,
+    d: toPath(t.pts),
+    pads: t.pads,
+    comp: t.comp,
+    units: pathLength(t.pts) / period,
+    dash: PULSE_PX / period,
+    gap: PULSE_SPACING / period,
+    dur,
+    delay: -rnd(0, dur), // start mid-cycle so traces don't pulse in step
+    draw: i * 0.08,
+  }));
 }
 
 export default function CircuitBackground({ containerRef, className = "" }) {
@@ -221,10 +230,14 @@ export default function CircuitBackground({ containerRef, className = "" }) {
           <path d={t.d} pathLength="1" className="bg-trace" style={{ animationDelay: `${t.draw}s` }} />
           <path
             d={t.d}
-            pathLength="1"
+            pathLength={t.units}
             className="bg-pulse"
             filter="url(#signal-glow)"
-            style={{ animationDelay: `${t.delay}s`, animationDuration: `${t.cycle}s` }}
+            style={{
+              strokeDasharray: `${t.dash} ${t.gap}`,
+              animationDelay: `${t.delay}s`,
+              animationDuration: `${t.dur}s`,
+            }}
           />
           {t.comp && (
             <text

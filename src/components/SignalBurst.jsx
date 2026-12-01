@@ -130,14 +130,19 @@ function makeTraces(n, w, obstacles) {
   for (let i = 0; i < 12 && !accept(rightRoute(n, w)); i++);
   for (let i = 0; i < 20 && !accept(bottomGapRoute(n, w, obstacles)); i++);
   for (let i = 0; i < 12 && !accept(leftRoute(n)); i++);
-  return routes.map((pts, i) => ({
-    id: i,
-    d: toPath(pts),
-    end: pts[pts.length - 1],
-    delay: rnd(0, 0.55),
-    // Similar pulse speed on every trace, so long runs take longer.
-    dur: Math.min(2.4, Math.max(0.9, pathLength(pts) / 520)),
-  }));
+  return routes.map((pts, i) => {
+    const len = pathLength(pts);
+    return {
+      id: i,
+      d: toPath(pts),
+      end: pts[pts.length - 1],
+      delay: rnd(0, 0.55),
+      // Same pulse length (px) and speed on every trace; long runs just take
+      // longer to travel.
+      dash: 24 / len,
+      dur: Math.min(2.4, Math.max(0.6, len / 520)),
+    };
+  });
 }
 
 export default function SignalBurst({ targetRef, containerRef, active }) {
@@ -204,7 +209,11 @@ export default function SignalBurst({ targetRef, containerRef, active }) {
             pathLength="1"
             className="burst-pulse"
             filter="url(#burst-glow)"
-            style={{ animationDelay: `${t.delay}s`, animationDuration: `${t.dur}s` }}
+            style={{
+              strokeDasharray: `${t.dash} 2`,
+              animationDelay: `${t.delay}s`,
+              animationDuration: `${t.dur}s`,
+            }}
           />
           <circle
             cx={t.end[0]}
