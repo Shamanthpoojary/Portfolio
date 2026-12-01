@@ -64,26 +64,42 @@ export default function SignalBurst({ targetRef, containerRef, active }) {
   useEffect(() => {
     if (!active) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const container = containerRef.current;
-    const target = targetRef.current;
-    if (!container || !target) return;
+    let cancelled = false;
+    let done;
 
-    // Measure the glyphs themselves, not the full-width heading block.
-    const range = document.createRange();
-    range.selectNodeContents(target);
-    const t = range.getBoundingClientRect();
-    const c = container.getBoundingClientRect();
-    if (!t.width) return;
-    const box = {
-      left: t.left - c.left,
-      right: t.right - c.left,
-      top: t.top - c.top,
-      bottom: t.bottom - c.top,
+    // Wait for the segment font: the fallback font has a different width, so
+    // measuring before it loads puts the burst in the wrong place.
+    const fontsReady = document.fonts?.ready ?? Promise.resolve();
+    fontsReady.then(() => {
+      const container = containerRef.current;
+      const heading = targetRef.current?.querySelector("h1");
+      if (cancelled || !container || !heading) return;
+
+      // Measure the name's text node only. Selecting the element's contents
+      // would include the full-width <h1> block box, which reaches far past
+      // the last letter on wide screens.
+      const text = [...heading.childNodes].find((n) => n.nodeType === Node.TEXT_NODE);
+      if (!text) return;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const t = range.getBoundingClientRect();
+      const c = container.getBoundingClientRect();
+      if (!t.width) return;
+      const box = {
+        left: t.left - c.left,
+        right: t.right - c.left,
+        top: t.top - c.top,
+        bottom: t.bottom - c.top,
+      };
+
+      setBurst({ w: c.width, h: c.height, traces: makeTraces(box, c.width) });
+      done = setTimeout(() => setBurst(null), BURST_MS);
+    });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(done);
     };
-
-    setBurst({ w: c.width, h: c.height, traces: makeTraces(box, c.width) });
-    const done = setTimeout(() => setBurst(null), BURST_MS);
-    return () => clearTimeout(done);
   }, [active, containerRef, targetRef]);
 
   if (!burst) return null;
