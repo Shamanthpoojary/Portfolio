@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { projects } from "../data/content";
 
 const uartx = projects.find((p) => p.id === "uartx");
@@ -81,7 +81,6 @@ const REPLIES = {
 
 const MAX_LINES = 3000;
 const SHOWN = 300;
-const PRESETS = ["|E|", "|W|", "A2DP", "BATT"];
 
 function Btn({ children, primary, ...props }) {
   return (
@@ -156,8 +155,19 @@ function DemoWindow({ onClose }) {
   const [lines, setLines] = useState([]);
   const [connected, setConnected] = useState(true);
   const [autoscroll, setAutoscroll] = useState(true);
-  const [rules, setRules] = useState({ E: true, W: true, I: true, D: false });
-  const [filter, setFilter] = useState("|E|");
+  // What the Filter window collects. Starts with errors only.
+  const [rules, setRules] = useState({ E: true, W: false, I: false, D: false });
+  const [filter, setFilter] = useState("");
+  const [filtered, setFiltered] = useState([]);
+  // Read inside push(), which runs from timers, so they must not be stale.
+  const rulesRef = useRef(rules);
+  const filterRef = useRef(filter);
+  useEffect(() => {
+    rulesRef.current = rules;
+  }, [rules]);
+  useEffect(() => {
+    filterRef.current = filter;
+  }, [filter]);
   const [cmd, setCmd] = useState("");
   const [rxBytes, setRxBytes] = useState(0);
   const idRef = useRef(0);
@@ -166,16 +176,26 @@ function DemoWindow({ onClose }) {
     `uartx_${new Date().toISOString().slice(0, 10)}_COM5_${String(rnd(100000, 235959))}.log`
   );
 
+  // The Filter window is append-only, like a second terminal: each new line
+  // is checked once, as it arrives, against the boxes ticked at that moment.
+  // Ticking or unticking a box changes what comes next, never what is
+  // already in the window.
+  const accepts = (l) => {
+    if (rulesRef.current[l.lvl]) return true;
+    const needle = filterRef.current.trim().toLowerCase();
+    return needle !== "" && l.text.toLowerCase().includes(needle);
+  };
+
   const push = (fresh) => {
-    setLines((prev) => {
-      const next = prev.concat(fresh);
-      return next.length > MAX_LINES ? next.slice(next.length - MAX_LINES) : next;
-    });
+    const cap = (arr) => (arr.length > MAX_LINES ? arr.slice(arr.length - MAX_LINES) : arr);
+    setLines((prev) => cap(prev.concat(fresh)));
+    const wanted = fresh.filter(accepts);
+    if (wanted.length) setFiltered((prev) => cap(prev.concat(wanted)));
     setRxBytes((b) => b + fresh.reduce((s, l) => s + l.text.length + 2, 0));
   };
 
-  // Start with some captured history, so the filter has something to search
-  // the moment the window opens.
+  // Start with some captured history, so the Filter window already holds the
+  // errors from it when the demo opens.
   useEffect(() => {
     const history = [];
     for (let i = 0; i < 180; i++) {
@@ -200,16 +220,11 @@ function DemoWindow({ onClose }) {
 
   const colorFor = (l) => {
     if (l.color) return l.color;
+    // Debug stays plain terminal text; the other levels always carry their
+    // rule colour, in both panes.
     const rule = RULES.find((r) => r.key === l.lvl);
-    return rule && rules[rule.key] ? rule.color : C.termFg;
+    return rule && rule.key !== "D" ? rule.color : C.termFg;
   };
-
-  // Like UartX: the text is matched literally, and the filter window searches
-  // every captured line — change it and earlier matches show up at once.
-  const matches = useMemo(() => {
-    const needle = filter.trim().toLowerCase();
-    return needle ? lines.filter((l) => l.text.toLowerCase().includes(needle)) : lines;
-  }, [lines, filter]);
 
   function send(e) {
     e.preventDefault();
@@ -294,18 +309,6 @@ function DemoWindow({ onClose }) {
             Autoscroll
           </Check>
         </Group>
-        <Group title="Color rules">
-          {RULES.map((r) => (
-            <Check
-              key={r.key}
-              swatch={r.color}
-              checked={rules[r.key]}
-              onChange={() => setRules((s) => ({ ...s, [r.key]: !s[r.key] }))}
-            >
-              {r.name}
-            </Check>
-          ))}
-        </Group>
       </div>
 
       {/* Main terminal + Filter window */}
@@ -319,7 +322,25 @@ function DemoWindow({ onClose }) {
             <img src="/uartx-icon.png" alt="" width="14" height="14" className="h-3.5 w-3.5 rounded-sm" />
             Filter - UartX
             <span className="ml-auto" style={{ color: C.dim }}>
-              {matches.length.toLocaleString()} lines
+              {filtered.length.toLocaleString()} lines
+            </span>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-2 pt-1.5">
+            <span className="text-[12px]" style={{ color: C.label }}>
+              Color rules:
+            </span>
+            {RULES.map((r) => (
+              <Check
+                key={r.key}
+                swatch={r.color}
+                checked={rules[r.key]}
+                onChange={() => setRules((s) => ({ ...s, [r.key]: !s[r.key] }))}
+              >
+                {r.name}
+              </Check>
+            ))}
+            <span className="ml-auto">
+              <Btn onClick={() => setFiltered([])}>Clear</Btn>
             </span>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-2 py-1.5">
@@ -331,32 +352,17 @@ function DemoWindow({ onClose }) {
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               spellCheck={false}
+              placeholder="e.g. A2DP (applies to new lines)"
               className="w-28 min-w-0 flex-1 rounded border px-2 py-0.5 text-[12px] outline-none focus:border-[#7a7a7a]"
               style={{ background: C.field, borderColor: C.borderHi, color: C.text, fontFamily: MONO }}
             />
-            {PRESETS.map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setFilter(p)}
-                className="rounded border px-1.5 py-0.5 text-[11px]"
-                style={{
-                  fontFamily: MONO,
-                  background: filter === p ? C.primary : C.button,
-                  borderColor: filter === p ? "#666666" : C.borderHi,
-                  color: C.text,
-                }}
-              >
-                {p}
-              </button>
-            ))}
           </div>
           <div className="flex min-h-0 flex-1 flex-col px-2 pb-2">
             <Terminal
-              lines={matches.slice(-SHOWN)}
+              lines={filtered.slice(-SHOWN)}
               colorFor={colorFor}
               autoscroll={autoscroll}
-              empty="No matching lines yet — the main log keeps recording."
+              empty="Nothing yet: new lines matching the ticked rules land here."
             />
           </div>
         </div>
