@@ -136,19 +136,19 @@ function build(w, h, obstacles) {
     t.pads = [...t.pads, placed.comp.start, placed.comp.end];
   }
 
-  // A few traces that stop part-way across end in a GND symbol instead of a
-  // via pad, so their pulses run into ground. A trace already heading down
-  // grounds where it ends; one running sideways first drops a short stub.
-  // Only where the symbol is clear of the text and of other traces.
-  const maxGnd = w < 640 ? 1 : 3;
+  // A trace may start at a test-point pad but must never end on one: the
+  // pulse has to finish somewhere real. So every trace that stops part-way
+  // across ends in a GND symbol (a trace heading down grounds where it
+  // ends; one running sideways first drops a short stub), placed only where
+  // the symbol is clear of the text and of other traces. If a GND doesn't
+  // fit there, the trace is reversed instead: it starts at that pad and its
+  // pulse flows out to the edge.
+  const maxGnd = w < 640 ? 2 : 5;
   let grounds = 0;
-  for (const t of [...traces].sort(() => Math.random() - 0.5)) {
-    if (grounds >= maxGnd) break;
-    if (t.comp) continue;
+  const tryGround = (t) => {
     const n = t.pts.length;
     const [ex, ey] = t.pts[n - 1];
     const [px, py] = t.pts[n - 2];
-    if (!onScreen([ex, ey])) continue;
     let pts = t.pts;
     let gx = ex;
     let gy = ey;
@@ -158,7 +158,7 @@ function build(w, h, obstacles) {
       gy = ey + 18;
       pts = [...t.pts, [ex, gy]];
     } else {
-      continue;
+      return false;
     }
     const bars = [
       [[gx - 10, gy], [gx + 10, gy]],
@@ -166,14 +166,22 @@ function build(w, h, obstacles) {
       [[gx - 3, gy + 10], [gx + 3, gy + 10]],
     ];
     const box = { l: gx - 16, r: gx + 16, t: gy - 4, b: gy + 18 };
-    if (box.l < 10 || box.r > w - 10 || box.b > h * 0.85) continue;
-    if (obstacles.some((o) => o.l < box.r && o.r > box.l && o.t < box.b && o.b > box.t)) continue;
+    if (box.l < 10 || box.r > w - 10 || box.b > h * 0.85) return false;
+    if (obstacles.some((o) => o.l < box.r && o.r > box.l && o.t < box.b && o.b > box.t)) return false;
     const others = traces.filter((o) => o !== t).map((o) => o.pts);
-    if (!bars.every((b) => farEnough(b, others, 18)) || !farEnough(pts, others)) continue;
+    if (!bars.every((b) => farEnough(b, others, 18)) || !farEnough(pts, others)) return false;
     t.pts = pts;
     t.gnd = [gx, gy];
     t.pads = t.pads.filter(([x, y]) => !(x === ex && y === ey));
-    grounds += 1;
+    return true;
+  };
+  for (const t of [...traces].sort(() => Math.random() - 0.5)) {
+    if (!onScreen(t.pts[t.pts.length - 1])) continue;
+    if (grounds < maxGnd && !t.comp && tryGround(t)) {
+      grounds += 1;
+    } else {
+      t.pts = [...t.pts].reverse(); // start at the pad, run out to the edge
+    }
   }
 
   // One pulse at a time per trace, always PULSE_PX long: it travels the trace
