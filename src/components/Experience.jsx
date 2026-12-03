@@ -6,6 +6,7 @@ import { experience } from "../data/content";
 // The reading line: a fixed height on screen (fraction of the viewport).
 // The signal head on the timeline always sits exactly level with it.
 const READING_LINE = 0.45;
+const GND_H = 26; // height of the GND symbol under the end of the trace
 
 // The standard LED schematic symbol: a diode (anode on top, cathode bar
 // below) inside a circle, with two parallel emission arrows outside the
@@ -53,7 +54,9 @@ function useSignal(listRef, diodeRefs) {
     const update = () => {
       frame = 0;
       const box = list.getBoundingClientRect();
-      const head = Math.max(0, Math.min(box.height, window.innerHeight * READING_LINE - box.top));
+      // The trace runs from VCC at the top to GND, GND_H above the bottom.
+      const end = box.height - GND_H;
+      const head = Math.max(0, Math.min(end, window.innerHeight * READING_LINE - box.top));
       list.style.setProperty("--signal", `${head}px`);
 
       // The LED counts as reached once the head touches its body. While the
@@ -68,7 +71,8 @@ function useSignal(listRef, diodeRefs) {
         if (head > r.top - box.top + 4 && head < r.bottom - box.top + 14) inside = true;
       });
       list.dataset.inLed = inside ? "1" : "0";
-      const done = head >= box.height - 1 && box.bottom < window.innerHeight * READING_LINE;
+      // Reaching GND completes the circuit: every LED has been passed.
+      const done = head >= end - 1;
       const next = done ? experience.length : reached;
       if (next !== last) {
         last = next;
@@ -107,15 +111,35 @@ export default function Experience({ standalone = false }) {
           subtitle="Signal path through the roles that got me here."
         />
 
-        <div className="relative" ref={listRef} style={{ "--signal": "0px" }}>
-          {/* Dark trace, the lit part above the signal head, and the head. */}
-          <div className="absolute left-[15px] top-0 bottom-0 w-px bg-border-hi sm:left-[19px]" aria-hidden="true" />
+        <div className="relative pb-12 pt-10" ref={listRef} style={{ "--signal": "0px" }}>
+          {/* The rail: VCC at the top feeds the trace, GND closes it at the
+              bottom. Dark trace, the lit part above the signal head, and the
+              head itself. */}
+          <span className="rail-label left-[30px] top-[-4px] sm:left-[34px]" aria-hidden="true">VCC</span>
+          <svg viewBox="0 0 24 28" className="rail-sym rail-on absolute left-[3.5px] top-0 h-[28px] w-6 sm:left-[7.5px]" aria-hidden="true">
+            <line x1="2" y1="3" x2="22" y2="3" className="rail-bar" />
+            <line x1="12" y1="3" x2="12" y2="28" />
+          </svg>
+          <div className="absolute left-[15px] top-[28px] bottom-[26px] w-px bg-border-hi sm:left-[19px]" aria-hidden="true" />
           <div
             className="absolute left-[15px] top-0 w-px bg-trace shadow-[0_0_8px_rgba(46,230,168,0.8)] sm:left-[19px]"
             style={{ height: "var(--signal)" }}
             aria-hidden="true"
           />
           <div className="signal-head left-[15px] sm:left-[19px]" style={{ top: "var(--signal)" }} aria-hidden="true" />
+          <svg
+            viewBox="0 0 24 26"
+            className={`rail-sym absolute bottom-0 left-[3.5px] h-[26px] w-6 sm:left-[7.5px] ${
+              active === experience.length ? "rail-on rail-strike" : ""
+            }`}
+            aria-hidden="true"
+          >
+            <line x1="12" y1="0" x2="12" y2="8" />
+            <line x1="2" y1="8" x2="22" y2="8" className="rail-bar" />
+            <line x1="6" y1="13.5" x2="18" y2="13.5" className="rail-bar" />
+            <line x1="9.5" y1="19" x2="14.5" y2="19" className="rail-bar" />
+          </svg>
+          <span className="rail-label bottom-[3px] left-[30px] sm:left-[34px]" aria-hidden="true">GND</span>
 
           <ul className="space-y-10">
             {experience.map((job, i) => {

@@ -136,6 +136,46 @@ function build(w, h, obstacles) {
     t.pads = [...t.pads, placed.comp.start, placed.comp.end];
   }
 
+  // A few traces that stop part-way across end in a GND symbol instead of a
+  // via pad, so their pulses run into ground. A trace already heading down
+  // grounds where it ends; one running sideways first drops a short stub.
+  // Only where the symbol is clear of the text and of other traces.
+  const maxGnd = w < 640 ? 1 : 3;
+  let grounds = 0;
+  for (const t of [...traces].sort(() => Math.random() - 0.5)) {
+    if (grounds >= maxGnd) break;
+    if (t.comp) continue;
+    const n = t.pts.length;
+    const [ex, ey] = t.pts[n - 1];
+    const [px, py] = t.pts[n - 2];
+    if (!onScreen([ex, ey])) continue;
+    let pts = t.pts;
+    let gx = ex;
+    let gy = ey;
+    if (px === ex && ey > py) {
+      // already heading down
+    } else if (py === ey) {
+      gy = ey + 18;
+      pts = [...t.pts, [ex, gy]];
+    } else {
+      continue;
+    }
+    const bars = [
+      [[gx - 10, gy], [gx + 10, gy]],
+      [[gx - 6.5, gy + 5], [gx + 6.5, gy + 5]],
+      [[gx - 3, gy + 10], [gx + 3, gy + 10]],
+    ];
+    const box = { l: gx - 16, r: gx + 16, t: gy - 4, b: gy + 18 };
+    if (box.l < 10 || box.r > w - 10 || box.b > h * 0.85) continue;
+    if (obstacles.some((o) => o.l < box.r && o.r > box.l && o.t < box.b && o.b > box.t)) continue;
+    const others = traces.filter((o) => o !== t).map((o) => o.pts);
+    if (!bars.every((b) => farEnough(b, others, 18)) || !farEnough(pts, others)) continue;
+    t.pts = pts;
+    t.gnd = [gx, gy];
+    t.pads = t.pads.filter(([x, y]) => !(x === ex && y === ey));
+    grounds += 1;
+  }
+
   // One pulse at a time per trace, always PULSE_PX long: it travels the trace
   // (about 260px/s, 2.2–7s per trip), then the trace rests for the rest of
   // the cycle (travel is 60% of it). The gap after the pulse is the trace
@@ -152,6 +192,7 @@ function build(w, h, obstacles) {
       d: toPath(t.pts),
       pads: t.pads,
       comp: t.comp,
+      gnd: t.gnd,
       units: len / period,
       dash: PULSE_PX / period,
       gap: (period - PULSE_PX) / period,
@@ -242,6 +283,13 @@ export default function CircuitBackground({ containerRef, className = "" }) {
               animationDuration: `${t.dur}s`,
             }}
           />
+          {t.gnd && (
+            <g className="bg-gnd">
+              <line x1={t.gnd[0] - 10} y1={t.gnd[1]} x2={t.gnd[0] + 10} y2={t.gnd[1]} />
+              <line x1={t.gnd[0] - 6.5} y1={t.gnd[1] + 5} x2={t.gnd[0] + 6.5} y2={t.gnd[1] + 5} />
+              <line x1={t.gnd[0] - 3} y1={t.gnd[1] + 10} x2={t.gnd[0] + 3} y2={t.gnd[1] + 10} />
+            </g>
+          )}
           {t.comp && (
             <text
               x={t.comp.label[0]}

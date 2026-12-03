@@ -236,6 +236,33 @@ html.booted .boot-failsafe {
   100% { transform: translate(0, 0); opacity: 1; }
 }
 
+/* VCC and GND on the Experience rail. VCC is the source, so it is always
+   lit; GND lights when the signal reaches the end of the trace. */
+.rail-sym line {
+  stroke: var(--color-border-hi);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  transition: stroke 0.25s ease;
+}
+.rail-sym .rail-bar { stroke-width: 2.2; }
+.rail-on line { stroke: var(--color-trace); }
+.rail-on { filter: drop-shadow(0 0 3px rgba(46, 230, 168, 0.7)); }
+.rail-strike { animation: rail-strike 0.5s ease-out; }
+@keyframes rail-strike {
+  0% { filter: drop-shadow(0 0 1px rgba(46, 230, 168, 0.3)); }
+  35% { filter: drop-shadow(0 0 9px rgba(46, 230, 168, 1)); }
+  100% { filter: drop-shadow(0 0 3px rgba(46, 230, 168, 0.7)); }
+}
+.rail-label {
+  position: absolute;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--color-muted);
+  opacity: 0.8;
+  pointer-events: none;
+}
+
 /* Head of the signal travelling down the trace, level with the reading line. */
 .signal-head {
   position: absolute;
@@ -378,6 +405,12 @@ html.booted .boot-failsafe {
 @keyframes bg-pad {
   0%, 100% { opacity: 0.2; }
   50% { opacity: 0.5; }
+}
+.bg-gnd line {
+  stroke: var(--color-trace);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: 0.38;
 }
 .bg-comp-label {
   fill: var(--color-muted);
