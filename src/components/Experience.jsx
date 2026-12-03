@@ -7,6 +7,10 @@ import { experience } from "../data/content";
 // The signal head on the timeline always sits exactly level with it.
 const READING_LINE = 0.45;
 const GND_H = 26; // height of the GND symbol under the end of the trace
+const GND_BAR_Y = 8; // its top bar, from the symbol's top
+const VCC_BAR_Y = 3; // the VCC bar, from the top of the rail
+const HEAD_LEN = 18; // full length of the signal head
+const EMERGE = 30; // distance over which it emerges from VCC / sinks into GND
 
 // The standard LED schematic symbol: a diode (anode on top, cathode bar
 // below) inside a circle, with two parallel emission arrows outside the
@@ -54,10 +58,22 @@ function useSignal(listRef, diodeRefs) {
     const update = () => {
       frame = 0;
       const box = list.getBoundingClientRect();
-      // The trace runs from VCC at the top to GND, GND_H above the bottom.
-      const end = box.height - GND_H;
-      const head = Math.max(0, Math.min(end, window.innerHeight * READING_LINE - box.top));
+      // The signal travels from the VCC bar to GND's top bar and never
+      // shows outside that span.
+      const end = box.height - GND_H + GND_BAR_Y;
+      const head = Math.max(VCC_BAR_Y, Math.min(end, window.innerHeight * READING_LINE - box.top));
       list.style.setProperty("--signal", `${head}px`);
+
+      // Diverge out of VCC, converge into GND: the head grows and fades in
+      // over its first EMERGE px below the VCC bar, and shrinks and fades
+      // out over its last EMERGE px above GND, so it emerges from one symbol
+      // and sinks into the other instead of passing through them.
+      const grow = Math.min(1, (head - VCC_BAR_Y) / EMERGE, (end - head) / EMERGE);
+      const a = Math.max(0, grow);
+      list.style.setProperty("--head-a", a.toFixed(3));
+      list.style.setProperty("--head-len", `${(HEAD_LEN * a).toFixed(1)}px`);
+      // VCC glows harder while it is still holding the signal.
+      list.dataset.vccHot = head - VCC_BAR_Y < 6 ? "1" : "0";
 
       // The LED counts as reached once the head touches its body. While the
       // head is passing through an LED it hides, so the signal reads as
@@ -111,19 +127,23 @@ export default function Experience({ standalone = false }) {
           subtitle="Signal path through the roles that got me here."
         />
 
-        <div className="relative pb-12 pt-10" ref={listRef} style={{ "--signal": "0px" }}>
+        <div
+          className="relative pb-12 pt-10"
+          ref={listRef}
+          style={{ "--signal": "3px", "--head-a": 0, "--head-len": "0px" }}
+        >
           {/* The rail: VCC at the top feeds the trace, GND closes it at the
               bottom. Dark trace, the lit part above the signal head, and the
               head itself. */}
           <span className="rail-label left-[30px] top-[-4px] sm:left-[34px]" aria-hidden="true">VCC</span>
-          <svg viewBox="0 0 24 28" className="rail-sym rail-on absolute left-[3.5px] top-0 h-[28px] w-6 sm:left-[7.5px]" aria-hidden="true">
+          <svg viewBox="0 0 24 28" className="rail-sym rail-on rail-vcc absolute left-[3.5px] top-0 h-[28px] w-6 sm:left-[7.5px]" aria-hidden="true">
             <line x1="2" y1="3" x2="22" y2="3" className="rail-bar" />
             <line x1="12" y1="3" x2="12" y2="28" />
           </svg>
           <div className="absolute left-[15px] top-[28px] bottom-[26px] w-px bg-border-hi sm:left-[19px]" aria-hidden="true" />
           <div
-            className="absolute left-[15px] top-0 w-px bg-trace shadow-[0_0_8px_rgba(46,230,168,0.8)] sm:left-[19px]"
-            style={{ height: "var(--signal)" }}
+            className="absolute left-[15px] top-[3px] w-px bg-trace shadow-[0_0_8px_rgba(46,230,168,0.8)] sm:left-[19px]"
+            style={{ height: "calc(var(--signal) - 3px)" }}
             aria-hidden="true"
           />
           <div className="signal-head left-[15px] sm:left-[19px]" style={{ top: "var(--signal)" }} aria-hidden="true" />
